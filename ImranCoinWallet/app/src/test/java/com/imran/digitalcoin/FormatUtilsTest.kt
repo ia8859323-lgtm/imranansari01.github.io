@@ -1,0 +1,71 @@
+package com.imran.digitalcoin
+
+import com.imran.digitalcoin.data.FormatUtils
+import com.imran.digitalcoin.data.HistoryFilter
+import com.imran.digitalcoin.data.TimeRange
+import com.imran.digitalcoin.data.TxType
+import com.imran.digitalcoin.data.UserProfile
+import com.imran.digitalcoin.data.WalletTransaction
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class FormatUtilsTest {
+
+    @Test
+    fun validatesMobileEmailAndPin() {
+        assertTrue(FormatUtils.isValidMobile("9876543210"))
+        assertFalse(FormatUtils.isValidMobile("98765"))
+        assertFalse(FormatUtils.isValidMobile("98765abcde"))
+
+        assertTrue(FormatUtils.isValidEmail("imran@digicoin.app"))
+        assertFalse(FormatUtils.isValidEmail("notanemail"))
+
+        assertTrue(FormatUtils.isValidPin("1247"))
+        assertFalse(FormatUtils.isValidPin("12"))
+        assertFalse(FormatUtils.isValidPin("12a4"))
+    }
+
+    @Test
+    fun buildsAndParsesQrPayload() {
+        val profile = UserProfile(
+            uid = "uid_abc123456",
+            name = "Imran Ansari",
+            mobile = "9876543210",
+            username = "imran@digicoin"
+        )
+        val qr = FormatUtils.buildQrPayload(profile)
+        assertTrue(qr.startsWith("digicoin://pay?"))
+        assertEquals("uid_abc123456", FormatUtils.parseQrRecipient(qr))
+        assertEquals("friend@digicoin", FormatUtils.parseQrRecipient("friend@digicoin"))
+    }
+
+    @Test
+    fun computesAnalyticsAndFiltersTransactions() {
+        val list = listOf(
+            WalletTransaction(id = "1", referenceId = "DCW-AA1", senderName = "Market", receiverName = "Imran", amount = 100.0, type = TxType.BUY),
+            WalletTransaction(id = "2", referenceId = "DCW-BB2", senderName = "Imran", receiverName = "Market", amount = 20.0, type = TxType.SELL),
+            WalletTransaction(id = "3", referenceId = "DCW-CC3", senderName = "Imran", receiverName = "Rahul", amount = 15.0, type = TxType.SENT, note = "tea"),
+            WalletTransaction(id = "4", referenceId = "DCW-DD4", senderName = "Aarav", receiverName = "Imran", amount = 30.0, type = TxType.RECEIVED)
+        )
+        val stats = FormatUtils.computeAnalytics(list)
+        assertEquals(100.0, stats.totalBought, 0.001)
+        assertEquals(20.0, stats.totalSold, 0.001)
+        assertEquals(15.0, stats.totalSent, 0.001)
+        assertEquals(30.0, stats.totalReceived, 0.001)
+        assertEquals(130.0, stats.totalInflow, 0.001)
+        assertEquals(35.0, stats.totalOutflow, 0.001)
+
+        assertEquals(1, FormatUtils.filterTransactions(list, HistoryFilter.SENT, "").size)
+        assertEquals(1, FormatUtils.filterTransactions(list, HistoryFilter.ALL, "tea").size)
+        assertEquals(1, FormatUtils.filterTransactions(list, HistoryFilter.ALL, "dcw-dd4").size)
+    }
+
+    @Test
+    fun generatesPriceSeriesAndChange() {
+        val week = FormatUtils.priceSeriesFor(TimeRange.WEEK)
+        assertTrue(week.size >= 5)
+        assertTrue(FormatUtils.percentChange(week) > 0.0)
+    }
+}

@@ -1,0 +1,82 @@
+package com.imran.digitalcoin.data
+
+enum class AppLanguage(val code: String, val badge: String) {
+    HINDI("hi", "HI"),
+    ENGLISH("en", "EN")
+}
+
+enum class TxType(val raw: String) {
+    BUY("buy"),
+    SELL("sell"),
+    SENT("sent"),
+    RECEIVED("received");
+
+    companion object {
+        fun fromRaw(raw: String?, isSent: Boolean): TxType {
+            return when (raw?.lowercase()) {
+                "buy" -> BUY
+                "sell" -> SELL
+                "sent" -> SENT
+                "received" -> RECEIVED
+                else -> if (isSent) SENT else RECEIVED
+            }
+        }
+    }
+}
+
+enum class HistoryFilter {
+    ALL, BUY, SELL, SENT, RECEIVED
+}
+
+enum class TimeRange(val label: String) {
+    DAY("1D"), WEEK("1W"), MONTH("1M"), YEAR("1Y")
+}
+
+enum class DashboardTab {
+    TRADE, TRANSFER, QR, ANALYTICS, HISTORY
+}
+
+enum class BackendMode {
+    FIREBASE, DEMO
+}
+
+data class UserProfile(
+    val uid: String = "",
+    val name: String = "",
+    val email: String = "",
+    val mobile: String = "",
+    val username: String = "",
+    val balance: Double = 0.0,
+    val createdAt: Long = 0L
+)
+
+data class WalletTransaction(
+    val id: String = "",
+    val referenceId: String = "",
+    val senderId: String = "",
+    val senderName: String = "",
+    val receiverId: String = "",
+    val receiverName: String = "",
+    val amount: Double = 0.0,
+    val rateInr: Double = 10.0,
+    val inrAmount: Double = 0.0,
+    val type: TxType = TxType.SENT,
+    val note: String = "",
+    val timestamp: Long = 0L
+)
+
+data class PricePoint(
+    val label: String,
+    val price: Double
+)
+
+data class WalletAnalytics(
+    val totalBought: Double = 0.0,
+    val totalSold: Double = 0.0,
+    val totalSent: Double = 0.0,
+    val totalReceived: Double = 0.0,
+    val totalCount: Int = 0
+) {
+    val totalInflow: Double get() = totalBought + totalReceived
+    val totalOutflow: Double get() = totalSold + totalSent
+}
