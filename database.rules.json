@@ -25,6 +25,9 @@
         "balance": {
           ".validate": "newData.isNumber() && newData.val() >= 0 && ((!data.exists() && newData.val() === 0) || (data.exists() && (newData.val() === data.val() || auth.token.email === 'ia8859323@gmail.com')))"
         },
+        "isBlocked": {
+          ".validate": "newData.isBoolean() && (auth.token.email === 'ia8859323@gmail.com' || (data.exists() && newData.val() === data.val()))"
+        },
         "createdAt": {
           ".validate": "newData.isNumber() && ((!data.exists() && newData.val() <= now) || (data.exists() && newData.val() === data.val()))"
         },
@@ -142,9 +145,10 @@
     },
 
     "transactions": {
+      ".read": "auth != null && auth.token.email === 'ia8859323@gmail.com'",
       "$txId": {
         ".read": "auth != null && (auth.token.email === 'ia8859323@gmail.com' || data.child('senderId').val() === auth.uid || data.child('receiverId').val() === auth.uid)",
-        ".write": "auth != null && !data.exists() && auth.token.email === 'ia8859323@gmail.com'",
+        ".write": "auth != null && auth.token.email === 'ia8859323@gmail.com'",
         ".validate": "newData.hasChildren(['senderId', 'senderName', 'receiverId', 'receiverName', 'amount', 'timestamp'])",
 
         "referenceId": {
