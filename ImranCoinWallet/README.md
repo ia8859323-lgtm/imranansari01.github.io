@@ -2,6 +2,10 @@
 
 यह Android (Kotlin + Jetpack Compose + Material 3) प्रोजेक्ट `test_coin_face2-4x53n6.html` रेफरेंस और मौजूदा Firebase प्रोजेक्ट (`cardpay-50c00`) को ध्यान में रखकर बनाया गया है।
 
+## सीधा APK डाउनलोड (2.4 MB)
+- [ImranCoinWallet-v1.0.apk डाउनलोड करें](https://github.com/ia8859323-lgtm/imranansari01.github.io/raw/main/ImranCoinWallet/ImranCoinWallet-v1.0.apk)
+- `minSdk 24` (Android 7.0+) | `targetSdk 35` (Android 15) | APK Signature Scheme v2 verified
+
 ## शामिल फ़ीचर
 - **2-Step लॉगिन और रजिस्ट्रेशन**: `+91` मोबाइल नंबर → नाम, ईमेल, `@digicoin` यूजरनेम, पासवर्ड, वैकल्पिक 4-अंकों का PIN
 - **Firebase Live (`cardpay-50c00`) + Offline Demo Mode**:
