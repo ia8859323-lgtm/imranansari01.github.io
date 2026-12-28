@@ -98,5 +98,6 @@ class FormatUtilsTest {
             FormatUtils.extractUpiTxnRef("txnId=ABC1234567&Status=SUCCESS&ApprovalRefNo=432156789012")
         )
         assertEquals(null, FormatUtils.extractUpiTxnRef("Status=FAILURE&ApprovalRefNo=123"))
+        assertEquals("imran_dot_1@digicoin", FormatUtils.sanitizeDirectoryKey("  Imran.1@digicoin "))
     }
 }

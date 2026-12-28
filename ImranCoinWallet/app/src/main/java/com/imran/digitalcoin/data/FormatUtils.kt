@@ -180,6 +180,17 @@ object FormatUtils {
         return candidate?.takeIf { isValidUtr(it) }
     }
 
+    fun sanitizeDirectoryKey(raw: String): String {
+        return raw.trim()
+            .lowercase(Locale.US)
+            .replace(".", "_dot_")
+            .replace("#", "_")
+            .replace("$", "_")
+            .replace("[", "_")
+            .replace("]", "_")
+            .replace("/", "_")
+    }
+
     fun buildQrPayload(profile: UserProfile): String {
         val handle = profile.username.ifBlank { profile.mobile.ifBlank { profile.uid } }
         return "digicoin://pay?uid=${profile.uid}&username=$handle&mobile=${profile.mobile}&name=${profile.name}"

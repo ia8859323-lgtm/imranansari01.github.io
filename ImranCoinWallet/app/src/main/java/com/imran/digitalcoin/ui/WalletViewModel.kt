@@ -53,6 +53,7 @@ data class WalletUiState(
     val statusMessage: String? = null,
     val isError: Boolean = false,
     val authError: String? = null,
+    val authNotice: String? = null,
     val qrSubTab: Int = 0
 )
 
@@ -102,7 +103,25 @@ class WalletViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun clearMessage() {
-        _state.update { it.copy(statusMessage = null, authError = null, isError = false) }
+        _state.update { it.copy(statusMessage = null, authError = null, authNotice = null, isError = false) }
+    }
+
+    fun sendPasswordReset(email: String) {
+        viewModelScope.launch {
+            _state.update { it.copy(isLoading = true, authError = null, authNotice = null) }
+            val res = repo.sendPasswordResetEmail(email)
+            res.onSuccess {
+                val msg = if (_state.value.language == AppLanguage.HINDI) {
+                    "पासवर्ड सेट/रीसेट लिंक आपके ईमेल ($email) पर भेज दिया गया है! अपना Gmail इनबॉक्स या Spam चेक करें।"
+                } else {
+                    "Password reset link sent to $email! Check your inbox or Spam folder."
+                }
+                _state.update { it.copy(isLoading = false, authNotice = msg) }
+            }.onFailure { err ->
+                val msg = formatFirebaseError(err.message)
+                _state.update { it.copy(isLoading = false, authError = msg) }
+            }
+        }
     }
 
     fun showMessage(msg: String, isError: Boolean = false) {
@@ -226,8 +245,12 @@ class WalletViewModel(application: Application) : AndroidViewModel(application) 
             attachAdminListener()
         }
 
+        val reportDbError: (String) -> Unit = { err ->
+            _state.update { it.copy(statusMessage = "Firebase: $err", isError = true) }
+        }
+
         userStreamJob = viewModelScope.launch {
-            repo.observeFirebaseUser(uid).collect { profile ->
+            repo.observeFirebaseUser(uid, onError = reportDbError).collect { profile ->
                 if (profile != null) {
                     val admin = profile.email.equals(PaymentConfig.ADMIN_EMAIL, ignoreCase = true)
                     val wasAdmin = _state.value.isAdmin
@@ -239,7 +262,7 @@ class WalletViewModel(application: Application) : AndroidViewModel(application) 
             }
         }
         txStreamJob = viewModelScope.launch {
-            repo.observeFirebaseTransactions(uid).collect { list ->
+            repo.observeFirebaseTransactions(uid, onError = reportDbError).collect { list ->
                 _state.update {
                     it.copy(
                         transactions = list,
@@ -249,7 +272,7 @@ class WalletViewModel(application: Application) : AndroidViewModel(application) 
             }
         }
         myReqStreamJob = viewModelScope.launch {
-            repo.observeUserTradeRequests(uid).collect { requests ->
+            repo.observeUserTradeRequests(uid, onError = reportDbError).collect { requests ->
                 _state.update { it.copy(myTradeRequests = requests) }
             }
         }
@@ -530,11 +553,41 @@ class WalletViewModel(application: Application) : AndroidViewModel(application) 
 
     private fun formatFirebaseError(raw: String?): String {
         val m = raw.orEmpty()
+        val isHi = _state.value.language == AppLanguage.HINDI
         return when {
             m.contains("CONFIGURATION_NOT_FOUND", true) ||
                 m.contains("OPERATION_NOT_ALLOWED", true) ->
                 strings.firebaseSetupHint
-            else -> m.ifBlank { "Authentication failed" }
+            m.contains("incorrect, malformed", true) ||
+                m.contains("INVALID_LOGIN_CREDENTIALS", true) ||
+                m.contains("INVALID_PASSWORD", true) ||
+                m.contains("EMAIL_NOT_FOUND", true) ||
+                m.contains("USER_NOT_FOUND", true) ->
+                if (isHi) {
+                    "ईमेल या पासवर्ड गलत है, या यह अकाउंट Email/Password से नहीं बना है। नीचे 'पासवर्ड भूल गए / नया सेट करें' दबाएँ या 'नया खाता' बनाएँ।"
+                } else {
+                    "Incorrect email or password, or account not linked with Email/Password. Tap 'Forgot / Set Password' or create a new account."
+                }
+            m.contains("EMAIL_ALREADY_IN_USE", true) ||
+                m.contains("already in use", true) ->
+                if (isHi) {
+                    "यह ईमेल पहले से रजिस्टर्ड है! 'लॉगिन' टैब में जाकर लॉगिन करें या पासवर्ड रीसेट करें।"
+                } else {
+                    "This email is already registered! Switch to Sign In or reset your password."
+                }
+            m.contains("USER_DISABLED", true) ->
+                if (isHi) "यह अकाउंट एडमिन द्वारा बंद (disabled) किया गया है।" else "This account has been disabled."
+            m.contains("USER_BLOCKED", true) ->
+                if (isHi) "आपका अकाउंट एडमिन द्वारा ब्लॉक किया गया है।" else "Your account has been blocked by Admin."
+            m.contains("WEAK_PASSWORD", true) ->
+                strings.passwordTooShort
+            m.contains("INVALID_EMAIL", true) || m.contains("badly formatted", true) ->
+                strings.invalidEmail
+            m.contains("TOO_MANY_REQUESTS", true) ->
+                if (isHi) "बहुत बार गलत प्रयास हुए। कृपया थोड़ी देर बाद कोशिश करें या पासवर्ड रीसेट करें।" else "Too many attempts. Try again later or reset password."
+            m.contains("network", true) ->
+                if (isHi) "इंटरनेट कनेक्शन चेक करें और दोबारा कोशिश करें।" else "Check your internet connection and try again."
+            else -> m.ifBlank { if (isHi) "लॉगिन विफल हुआ।" else "Authentication failed" }
         }
     }
 }

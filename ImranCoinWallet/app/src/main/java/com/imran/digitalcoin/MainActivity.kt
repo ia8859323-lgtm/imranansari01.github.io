@@ -61,12 +61,16 @@ class MainActivity : ComponentActivity() {
                                 language = state.language,
                                 isLoading = state.isLoading,
                                 authError = state.authError,
+                                authNotice = state.authNotice,
                                 onToggleLanguage = { viewModel.toggleLanguage() },
                                 onRegisterFirebase = { name, email, mobile, username, pass, pin ->
                                     viewModel.registerFirebase(name, email, mobile, username, pass, pin)
                                 },
                                 onSignInFirebase = { email, pass ->
                                     viewModel.signInFirebase(email, pass)
+                                },
+                                onResetPassword = { email ->
+                                    viewModel.sendPasswordReset(email)
                                 }
                             )
                         }

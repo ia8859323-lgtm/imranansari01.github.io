@@ -89,6 +89,7 @@ data class UserProfile(
     val mobile: String = "",
     val username: String = "",
     val balance: Double = 0.0,
+    val isBlocked: Boolean = false,
     val createdAt: Long = 0L
 )
 

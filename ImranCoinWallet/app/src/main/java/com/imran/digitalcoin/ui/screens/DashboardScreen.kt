@@ -214,6 +214,27 @@ fun DashboardScreen(
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+            if (user.isBlocked) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    color = Rose400.copy(alpha = 0.14f),
+                    border = BorderStroke(1.dp, Rose400.copy(alpha = 0.55f))
+                ) {
+                    Text(
+                        text = if (state.language == com.imran.digitalcoin.data.AppLanguage.HINDI) {
+                            "⚠ आपका खाता एडमिन द्वारा ब्लॉक किया गया है। Buy/Sell/Transfer बंद है।"
+                        } else {
+                            "⚠ Your account has been blocked by Admin. Buy/Sell/Transfer is disabled."
+                        },
+                        color = Rose400,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(12.dp)
+                    )
+                }
+            }
+
             // Hero Wallet Balance Card (inspired directly by reference HTML)
             BalanceHeroCard(
                 balance = user.balance,

@@ -37,6 +37,49 @@
       }
     },
 
+    "directory": {
+      ".read": false,
+      ".write": false,
+      "by_username": {
+        "$key": {
+          ".read": "auth != null",
+          ".write": "auth != null && newData.exists() && ((!data.exists() && newData.child('uid').val() === auth.uid) || (data.exists() && (data.child('uid').val() === auth.uid || auth.token.email === 'ia8859323@gmail.com')))",
+          ".validate": "newData.hasChildren(['uid', 'name'])",
+          "uid": {
+            ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 128"
+          },
+          "name": {
+            ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 100"
+          },
+          "username": {
+            ".validate": "newData.isString() && newData.val().length <= 60"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      },
+      "by_mobile": {
+        "$mobile": {
+          ".read": "auth != null",
+          ".write": "auth != null && newData.exists() && ((!data.exists() && newData.child('uid').val() === auth.uid) || (data.exists() && (data.child('uid').val() === auth.uid || auth.token.email === 'ia8859323@gmail.com')))",
+          ".validate": "newData.hasChildren(['uid', 'name'])",
+          "uid": {
+            ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 128"
+          },
+          "name": {
+            ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 100"
+          },
+          "username": {
+            ".validate": "newData.isString() && newData.val().length <= 60"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      }
+    },
+
     "buy_requests": {
       ".indexOn": ["userId"],
       ".read": "auth != null && (auth.token.email === 'ia8859323@gmail.com' || (query.orderByChild === 'userId' && query.equalTo === auth.uid))",
@@ -145,7 +188,8 @@
     },
 
     "transactions": {
-      ".read": "auth != null && auth.token.email === 'ia8859323@gmail.com'",
+      ".indexOn": ["senderId", "receiverId"],
+      ".read": "auth != null && (auth.token.email === 'ia8859323@gmail.com' || (query.orderByChild === 'senderId' && query.equalTo === auth.uid) || (query.orderByChild === 'receiverId' && query.equalTo === auth.uid))",
       "$txId": {
         ".read": "auth != null && (auth.token.email === 'ia8859323@gmail.com' || data.child('senderId').val() === auth.uid || data.child('receiverId').val() === auth.uid)",
         ".write": "auth != null && auth.token.email === 'ia8859323@gmail.com'",

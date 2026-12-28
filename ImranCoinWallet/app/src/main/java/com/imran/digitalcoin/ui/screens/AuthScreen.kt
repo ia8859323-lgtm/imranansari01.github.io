@@ -30,6 +30,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -57,6 +58,7 @@ import com.imran.digitalcoin.ui.components.WalletCard
 import com.imran.digitalcoin.ui.i18n.WalletStrings
 import com.imran.digitalcoin.ui.theme.Amber400
 import com.imran.digitalcoin.ui.theme.Amber500
+import com.imran.digitalcoin.ui.theme.Emerald400
 import com.imran.digitalcoin.ui.theme.Emerald600
 import com.imran.digitalcoin.ui.theme.Rose400
 import com.imran.digitalcoin.ui.theme.Slate300
@@ -71,9 +73,11 @@ fun AuthScreen(
     language: AppLanguage,
     isLoading: Boolean,
     authError: String?,
+    authNotice: String?,
     onToggleLanguage: () -> Unit,
     onRegisterFirebase: (name: String, email: String, mobile: String, username: String, password: String, pin: String) -> Unit,
-    onSignInFirebase: (email: String, password: String) -> Unit
+    onSignInFirebase: (email: String, password: String) -> Unit,
+    onResetPassword: (email: String) -> Unit
 ) {
     var modeTab by remember { mutableIntStateOf(0) } // 0 = New Account (2-step), 1 = Sign In
     var regStep by remember { mutableIntStateOf(1) } // 1 = Mobile, 2 = Profile
@@ -206,8 +210,6 @@ fun AuthScreen(
                             onClick = {
                                 if (FormatUtils.isValidMobile(mobile)) {
                                     localError = null
-                                    if (name.isBlank()) name = "User ${mobile.takeLast(4)}"
-                                    if (email.isBlank()) email = "user${mobile.takeLast(4)}@gmail.com"
                                     if (username.isBlank()) username = "user${mobile.takeLast(4)}@digicoin"
                                     regStep = 2
                                 } else {
@@ -360,6 +362,28 @@ fun AuthScreen(
                             }
                         }
                     )
+                    TextButton(
+                        enabled = !isLoading,
+                        onClick = {
+                            if (!FormatUtils.isValidEmail(signInEmail)) {
+                                localError = strings.invalidEmail
+                            } else {
+                                localError = null
+                                onResetPassword(signInEmail)
+                            }
+                        }
+                    ) {
+                        Text(
+                            text = if (language == AppLanguage.HINDI) {
+                                "पासवर्ड भूल गए / नया पासवर्ड सेट करें?"
+                            } else {
+                                "Forgot Password / Set New Password?"
+                            },
+                            color = Amber400,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
                 }
 
                 if (isLoading) {
@@ -368,6 +392,22 @@ fun AuthScreen(
                         strokeWidth = 2.5.dp,
                         modifier = Modifier.size(26.dp)
                     )
+                }
+
+                if (authNotice != null) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(10.dp),
+                        color = Emerald400.copy(alpha = 0.14f),
+                        border = BorderStroke(1.dp, Emerald400.copy(alpha = 0.45f))
+                    ) {
+                        Text(
+                            text = authNotice,
+                            color = Emerald400,
+                            fontSize = 12.sp,
+                            modifier = Modifier.padding(10.dp)
+                        )
+                    }
                 }
 
                 val shownError = localError ?: authError
