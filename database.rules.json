@@ -1,0 +1,189 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+
+    "users": {
+      ".read": "auth != null && auth.token.email === 'ia8859323@gmail.com'",
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || auth.token.email === 'ia8859323@gmail.com')",
+        ".write": "auth != null && newData.exists() && (auth.uid === $uid || auth.token.email === 'ia8859323@gmail.com')",
+        ".validate": "newData.hasChildren(['name', 'email', 'balance'])",
+
+        "name": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 100"
+        },
+        "email": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 150"
+        },
+        "mobile": {
+          ".validate": "newData.isString() && newData.val().length <= 20"
+        },
+        "username": {
+          ".validate": "newData.isString() && newData.val().length <= 60"
+        },
+        "balance": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && ((!data.exists() && newData.val() === 0) || (data.exists() && (newData.val() === data.val() || auth.token.email === 'ia8859323@gmail.com')))"
+        },
+        "createdAt": {
+          ".validate": "newData.isNumber() && ((!data.exists() && newData.val() <= now) || (data.exists() && newData.val() === data.val()))"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+
+    "buy_requests": {
+      ".indexOn": ["userId"],
+      ".read": "auth != null && (auth.token.email === 'ia8859323@gmail.com' || (query.orderByChild === 'userId' && query.equalTo === auth.uid))",
+      "$reqId": {
+        ".write": "auth != null && newData.exists() && ((!data.exists() && newData.child('userId').val() === auth.uid && newData.child('status').val() === 'pending') || (data.exists() && auth.token.email === 'ia8859323@gmail.com'))",
+        ".validate": "newData.hasChildren(['referenceId', 'userId', 'userName', 'type', 'coins', 'rateInr', 'inrAmount', 'utrNumber', 'merchantUpiId', 'status', 'createdAt'])",
+
+        "referenceId": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 40"
+        },
+        "userId": {
+          ".validate": "newData.isString() && ((!data.exists() && newData.val() === auth.uid) || (data.exists() && newData.val() === data.val()))"
+        },
+        "userName": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 100"
+        },
+        "userEmail": {
+          ".validate": "newData.isString() && newData.val().length <= 150"
+        },
+        "type": {
+          ".validate": "newData.val() === 'buy'"
+        },
+        "coins": {
+          ".validate": "newData.isNumber() && newData.val() > 0 && ((!data.exists()) || newData.val() === data.val())"
+        },
+        "rateInr": {
+          ".validate": "newData.isNumber() && newData.val() > 0 && ((!data.exists()) || newData.val() === data.val())"
+        },
+        "inrAmount": {
+          ".validate": "newData.isNumber() && newData.val() > 0 && ((!data.exists()) || newData.val() === data.val())"
+        },
+        "utrNumber": {
+          ".validate": "newData.isString() && newData.val().length >= 10 && newData.val().length <= 22 && ((!data.exists()) || newData.val() === data.val())"
+        },
+        "merchantUpiId": {
+          ".validate": "newData.val() === 'ia8859323@okaxis'"
+        },
+        "status": {
+          ".validate": "newData.isString() && ((!data.exists() && newData.val() === 'pending') || (data.exists() && data.val() === 'pending' && (newData.val() === 'approved' || newData.val() === 'rejected') && auth.token.email === 'ia8859323@gmail.com'))"
+        },
+        "adminNote": {
+          ".validate": "newData.isString() && newData.val().length <= 200 && auth.token.email === 'ia8859323@gmail.com'"
+        },
+        "createdAt": {
+          ".validate": "newData.isNumber() && ((!data.exists() && newData.val() <= now) || (data.exists() && newData.val() === data.val()))"
+        },
+        "processedAt": {
+          ".validate": "newData.isNumber() && newData.val() <= now && auth.token.email === 'ia8859323@gmail.com'"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+
+    "sell_requests": {
+      ".indexOn": ["userId"],
+      ".read": "auth != null && (auth.token.email === 'ia8859323@gmail.com' || (query.orderByChild === 'userId' && query.equalTo === auth.uid))",
+      "$reqId": {
+        ".write": "auth != null && newData.exists() && ((!data.exists() && newData.child('userId').val() === auth.uid && newData.child('status').val() === 'pending') || (data.exists() && auth.token.email === 'ia8859323@gmail.com'))",
+        ".validate": "newData.hasChildren(['referenceId', 'userId', 'userName', 'type', 'coins', 'rateInr', 'inrAmount', 'userUpiId', 'status', 'createdAt'])",
+
+        "referenceId": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 40"
+        },
+        "userId": {
+          ".validate": "newData.isString() && ((!data.exists() && newData.val() === auth.uid) || (data.exists() && newData.val() === data.val()))"
+        },
+        "userName": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 100"
+        },
+        "userEmail": {
+          ".validate": "newData.isString() && newData.val().length <= 150"
+        },
+        "type": {
+          ".validate": "newData.val() === 'sell'"
+        },
+        "coins": {
+          ".validate": "newData.isNumber() && newData.val() > 0 && ((!data.exists()) || newData.val() === data.val())"
+        },
+        "rateInr": {
+          ".validate": "newData.isNumber() && newData.val() > 0 && ((!data.exists()) || newData.val() === data.val())"
+        },
+        "inrAmount": {
+          ".validate": "newData.isNumber() && newData.val() > 0 && ((!data.exists()) || newData.val() === data.val())"
+        },
+        "userUpiId": {
+          ".validate": "newData.isString() && newData.val().length >= 5 && newData.val().length <= 100 && ((!data.exists()) || newData.val() === data.val())"
+        },
+        "status": {
+          ".validate": "newData.isString() && ((!data.exists() && newData.val() === 'pending') || (data.exists() && data.val() === 'pending' && (newData.val() === 'approved' || newData.val() === 'rejected') && auth.token.email === 'ia8859323@gmail.com'))"
+        },
+        "adminNote": {
+          ".validate": "newData.isString() && newData.val().length <= 200 && auth.token.email === 'ia8859323@gmail.com'"
+        },
+        "createdAt": {
+          ".validate": "newData.isNumber() && ((!data.exists() && newData.val() <= now) || (data.exists() && newData.val() === data.val()))"
+        },
+        "processedAt": {
+          ".validate": "newData.isNumber() && newData.val() <= now && auth.token.email === 'ia8859323@gmail.com'"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+
+    "transactions": {
+      "$txId": {
+        ".read": "auth != null && (auth.token.email === 'ia8859323@gmail.com' || data.child('senderId').val() === auth.uid || data.child('receiverId').val() === auth.uid)",
+        ".write": "auth != null && !data.exists() && auth.token.email === 'ia8859323@gmail.com'",
+        ".validate": "newData.hasChildren(['senderId', 'senderName', 'receiverId', 'receiverName', 'amount', 'timestamp'])",
+
+        "referenceId": {
+          ".validate": "newData.isString() && newData.val().length <= 40"
+        },
+        "senderId": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 128"
+        },
+        "senderName": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 150"
+        },
+        "receiverId": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 128"
+        },
+        "receiverName": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 150"
+        },
+        "amount": {
+          ".validate": "newData.isNumber() && newData.val() > 0"
+        },
+        "rateInr": {
+          ".validate": "newData.isNumber() && newData.val() >= 0"
+        },
+        "inrAmount": {
+          ".validate": "newData.isNumber() && newData.val() >= 0"
+        },
+        "type": {
+          ".validate": "newData.isString() && (newData.val() === 'buy' || newData.val() === 'sell' || newData.val() === 'sent' || newData.val() === 'received')"
+        },
+        "note": {
+          ".validate": "newData.isString() && newData.val().length <= 200"
+        },
+        "timestamp": {
+          ".validate": "newData.isNumber() && newData.val() <= now"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    }
+  }
+}

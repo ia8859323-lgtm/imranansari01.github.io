@@ -4,13 +4,13 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.imran.digitalcoin.data.AppLanguage
-import com.imran.digitalcoin.data.BackendMode
 import com.imran.digitalcoin.data.DashboardTab
 import com.imran.digitalcoin.data.FormatUtils
 import com.imran.digitalcoin.data.HistoryFilter
+import com.imran.digitalcoin.data.PaymentConfig
 import com.imran.digitalcoin.data.PreferencesManager
 import com.imran.digitalcoin.data.TimeRange
-import com.imran.digitalcoin.data.TxType
+import com.imran.digitalcoin.data.TradeRequest
 import com.imran.digitalcoin.data.UserProfile
 import com.imran.digitalcoin.data.WalletAnalytics
 import com.imran.digitalcoin.data.WalletRepository
@@ -34,11 +34,13 @@ data class WalletUiState(
     val isLoggedIn: Boolean = false,
     val isPinEnabled: Boolean = false,
     val isPinLocked: Boolean = false,
-    val backendMode: BackendMode = BackendMode.FIREBASE,
     val isLoading: Boolean = false,
     val currentUser: UserProfile? = null,
+    val isAdmin: Boolean = false,
     val rateInr: Double = FormatUtils.DEFAULT_RATE_INR,
     val transactions: List<WalletTransaction> = emptyList(),
+    val myTradeRequests: List<TradeRequest> = emptyList(),
+    val adminTradeRequests: List<TradeRequest> = emptyList(),
     val analytics: WalletAnalytics = WalletAnalytics(),
     val activeTab: DashboardTab = DashboardTab.TRADE,
     val selectedTimeRange: TimeRange = TimeRange.WEEK,
@@ -51,19 +53,21 @@ data class WalletUiState(
     val statusMessage: String? = null,
     val isError: Boolean = false,
     val authError: String? = null,
-    val qrSubTab: Int = 0 // 0 = Scan, 1 = My QR
+    val qrSubTab: Int = 0
 )
 
 class WalletViewModel(application: Application) : AndroidViewModel(application) {
 
     private val prefs = PreferencesManager(application)
-    private val repo = WalletRepository(prefs)
+    private val repo = WalletRepository()
 
     private val _state = MutableStateFlow(WalletUiState())
     val state: StateFlow<WalletUiState> = _state.asStateFlow()
 
     private var userStreamJob: Job? = null
     private var txStreamJob: Job? = null
+    private var myReqStreamJob: Job? = null
+    private var adminReqStreamJob: Job? = null
     private var lookupJob: Job? = null
 
     val strings: WalletStrings get() = stringsFor(_state.value.language)
@@ -71,42 +75,23 @@ class WalletViewModel(application: Application) : AndroidViewModel(application) 
     init {
         val lang = prefs.getLanguage()
         val pinEnabled = prefs.isPinEnabled()
-        val mode = prefs.getBackendMode()
 
         _state.update {
             it.copy(
                 language = lang,
-                isPinEnabled = pinEnabled,
-                backendMode = mode
+                isPinEnabled = pinEnabled
             )
         }
 
-        // Restore active session
         val fbUid = repo.currentFirebaseUid()
-        if (mode == BackendMode.FIREBASE && fbUid != null) {
+        if (fbUid != null) {
             _state.update {
                 it.copy(
                     isLoggedIn = true,
-                    isPinLocked = pinEnabled,
-                    backendMode = BackendMode.FIREBASE
+                    isPinLocked = pinEnabled
                 )
             }
             attachFirebaseListeners(fbUid)
-        } else if (mode == BackendMode.DEMO && prefs.isDemoLoggedIn()) {
-            val demoUser = prefs.loadDemoUser()
-            val demoTx = prefs.loadDemoTransactions()
-            if (demoUser != null) {
-                _state.update {
-                    it.copy(
-                        isLoggedIn = true,
-                        isPinLocked = pinEnabled,
-                        backendMode = BackendMode.DEMO,
-                        currentUser = demoUser,
-                        transactions = demoTx.sortedByDescending { tx -> tx.timestamp },
-                        analytics = FormatUtils.computeAnalytics(demoTx)
-                    )
-                }
-            }
         }
     }
 
@@ -118,6 +103,10 @@ class WalletViewModel(application: Application) : AndroidViewModel(application) 
 
     fun clearMessage() {
         _state.update { it.copy(statusMessage = null, authError = null, isError = false) }
+    }
+
+    fun showMessage(msg: String, isError: Boolean = false) {
+        _state.update { it.copy(statusMessage = msg, isError = isError) }
     }
 
     fun unlockWithPin(pin: String): Boolean {
@@ -169,18 +158,19 @@ class WalletViewModel(application: Application) : AndroidViewModel(application) 
                 if (FormatUtils.isValidPin(optionalPin)) {
                     prefs.setPin(optionalPin)
                 }
+                val admin = profile.email.equals(PaymentConfig.ADMIN_EMAIL, ignoreCase = true)
                 _state.update {
                     it.copy(
                         isLoading = false,
                         isLoggedIn = true,
                         isPinEnabled = prefs.isPinEnabled(),
                         isPinLocked = false,
-                        backendMode = BackendMode.FIREBASE,
                         currentUser = profile,
+                        isAdmin = admin,
                         authError = null
                     )
                 }
-                attachFirebaseListeners(profile.uid)
+                attachFirebaseListeners(profile.uid, admin)
             }.onFailure { err ->
                 val msg = formatFirebaseError(err.message)
                 _state.update { it.copy(isLoading = false, authError = msg) }
@@ -193,17 +183,18 @@ class WalletViewModel(application: Application) : AndroidViewModel(application) 
             _state.update { it.copy(isLoading = true, authError = null) }
             val result = repo.signInWithFirebase(email, password)
             result.onSuccess { profile ->
+                val admin = profile.email.equals(PaymentConfig.ADMIN_EMAIL, ignoreCase = true)
                 _state.update {
                     it.copy(
                         isLoading = false,
                         isLoggedIn = true,
                         isPinLocked = false,
-                        backendMode = BackendMode.FIREBASE,
                         currentUser = profile,
+                        isAdmin = admin,
                         authError = null
                     )
                 }
-                attachFirebaseListeners(profile.uid)
+                attachFirebaseListeners(profile.uid, admin)
             }.onFailure { err ->
                 val msg = formatFirebaseError(err.message)
                 _state.update { it.copy(isLoading = false, authError = msg) }
@@ -211,53 +202,39 @@ class WalletViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    fun enterDemoMode(
-        name: String = "Imran Ansari",
-        email: String = "imran@digicoin.app",
-        mobile: String = "9876543210",
-        username: String = "imran@digicoin",
-        optionalPin: String = ""
-    ) {
-        if (FormatUtils.isValidPin(optionalPin)) {
-            prefs.setPin(optionalPin)
-        }
-        val (user, txList) = repo.startDemoSession(name, email, mobile, username)
-        val sorted = txList.sortedByDescending { it.timestamp }
-        _state.update {
-            it.copy(
-                isLoggedIn = true,
-                isPinEnabled = prefs.isPinEnabled(),
-                isPinLocked = false,
-                backendMode = BackendMode.DEMO,
-                currentUser = user,
-                transactions = sorted,
-                analytics = FormatUtils.computeAnalytics(sorted),
-                authError = null
-            )
-        }
-    }
-
     fun logout() {
         userStreamJob?.cancel()
         txStreamJob?.cancel()
+        myReqStreamJob?.cancel()
+        adminReqStreamJob?.cancel()
         repo.signOut()
         _state.update {
             WalletUiState(
                 language = it.language,
-                isPinEnabled = prefs.isPinEnabled(),
-                backendMode = BackendMode.FIREBASE
+                isPinEnabled = prefs.isPinEnabled()
             )
         }
     }
 
-    private fun attachFirebaseListeners(uid: String) {
+    private fun attachFirebaseListeners(uid: String, knownAdmin: Boolean? = null) {
         userStreamJob?.cancel()
         txStreamJob?.cancel()
+        myReqStreamJob?.cancel()
+        adminReqStreamJob?.cancel()
+
+        if (knownAdmin == true) {
+            attachAdminListener()
+        }
 
         userStreamJob = viewModelScope.launch {
             repo.observeFirebaseUser(uid).collect { profile ->
                 if (profile != null) {
-                    _state.update { it.copy(currentUser = profile) }
+                    val admin = profile.email.equals(PaymentConfig.ADMIN_EMAIL, ignoreCase = true)
+                    val wasAdmin = _state.value.isAdmin
+                    _state.update { it.copy(currentUser = profile, isAdmin = admin) }
+                    if (admin && !wasAdmin) {
+                        attachAdminListener()
+                    }
                 }
             }
         }
@@ -269,6 +246,20 @@ class WalletViewModel(application: Application) : AndroidViewModel(application) 
                         analytics = FormatUtils.computeAnalytics(list)
                     )
                 }
+            }
+        }
+        myReqStreamJob = viewModelScope.launch {
+            repo.observeUserTradeRequests(uid).collect { requests ->
+                _state.update { it.copy(myTradeRequests = requests) }
+            }
+        }
+    }
+
+    private fun attachAdminListener() {
+        adminReqStreamJob?.cancel()
+        adminReqStreamJob = viewModelScope.launch {
+            repo.observeAllTradeRequests().collect { list ->
+                _state.update { it.copy(adminTradeRequests = list) }
             }
         }
     }
@@ -340,116 +331,149 @@ class WalletViewModel(application: Application) : AndroidViewModel(application) 
         lookupJob = viewModelScope.launch {
             _state.update { it.copy(recipientLookupState = RecipientLookupState.SEARCHING) }
             delay(300)
-            if (_state.value.backendMode == BackendMode.DEMO) {
-                val match = repo.demoContacts().firstOrNull { c ->
-                    c.uid.equals(trimmed, true) ||
-                        c.mobile == trimmed ||
-                        c.username.equals(trimmed, true) ||
-                        c.name.contains(trimmed, true)
-                } ?: UserProfile(
-                    uid = "demo_ext_${trimmed.take(8)}",
-                    name = if (trimmed.contains("@")) trimmed.substringBefore("@").replaceFirstChar { it.uppercase() } else trimmed,
-                    username = if (trimmed.contains("@")) trimmed else "$trimmed@digicoin",
-                    mobile = if (trimmed.all { it.isDigit() }) trimmed else ""
-                )
-                _state.update {
-                    it.copy(
-                        recipientLookupState = RecipientLookupState.FOUND,
-                        resolvedRecipient = match
-                    )
-                }
-            } else {
-                val found = repo.findFirebaseRecipient(trimmed)
-                if (found != null) {
-                    if (me != null && found.uid == me.uid) {
-                        _state.update {
-                            it.copy(
-                                recipientLookupState = RecipientLookupState.SELF,
-                                resolvedRecipient = null
-                            )
-                        }
-                    } else {
-                        _state.update {
-                            it.copy(
-                                recipientLookupState = RecipientLookupState.FOUND,
-                                resolvedRecipient = found
-                            )
-                        }
+            val found = repo.findFirebaseRecipient(trimmed)
+            if (found != null) {
+                if (me != null && found.uid == me.uid) {
+                    _state.update {
+                        it.copy(
+                            recipientLookupState = RecipientLookupState.SELF,
+                            resolvedRecipient = null
+                        )
                     }
                 } else {
                     _state.update {
                         it.copy(
-                            recipientLookupState = RecipientLookupState.NOT_FOUND,
-                            resolvedRecipient = null
+                            recipientLookupState = RecipientLookupState.FOUND,
+                            resolvedRecipient = found
                         )
                     }
+                }
+            } else {
+                _state.update {
+                    it.copy(
+                        recipientLookupState = RecipientLookupState.NOT_FOUND,
+                        resolvedRecipient = null
+                    )
                 }
             }
         }
     }
 
-    fun executeTrade(isBuy: Boolean, coins: Double) {
+    fun submitBuyRequest(coins: Double, utrNumber: String, referenceId: String) {
         val user = _state.value.currentUser ?: return
         val rate = _state.value.rateInr
         if (coins <= 0.0) {
             _state.update { it.copy(statusMessage = strings.invalidAmount, isError = true) }
             return
         }
-        if (!isBuy && coins > user.balance) {
-            _state.update { it.copy(statusMessage = strings.insufficientBalance, isError = true) }
-            return
-        }
-
-        if (_state.value.backendMode == BackendMode.DEMO) {
-            val newBal = if (isBuy) user.balance + coins else user.balance - coins
-            val updatedUser = user.copy(balance = newBal)
-            val tx = WalletTransaction(
-                id = "tx_${System.currentTimeMillis()}",
-                referenceId = FormatUtils.generateReferenceId(),
-                senderId = if (isBuy) "SYSTEM_MARKET" else user.uid,
-                senderName = if (isBuy) "Digital Coin Market" else user.name,
-                receiverId = if (isBuy) user.uid else "SYSTEM_MARKET",
-                receiverName = if (isBuy) user.name else "Digital Coin Market",
-                amount = coins,
-                rateInr = rate,
-                inrAmount = coins * rate,
-                type = if (isBuy) TxType.BUY else TxType.SELL,
-                note = if (isBuy) "Simulated Buy Trade" else "Simulated Sell Trade",
-                timestamp = System.currentTimeMillis()
-            )
-            val updatedTx = listOf(tx) + _state.value.transactions
-            prefs.saveDemoUser(updatedUser)
-            prefs.saveDemoTransactions(updatedTx)
-            _state.update {
-                it.copy(
-                    currentUser = updatedUser,
-                    transactions = updatedTx,
-                    analytics = FormatUtils.computeAnalytics(updatedTx),
-                    selectedReceipt = tx,
-                    statusMessage = if (isBuy) strings.buySuccess else strings.sellSuccess,
-                    isError = false
-                )
-            }
+        if (!FormatUtils.isValidUtr(utrNumber)) {
+            _state.update { it.copy(statusMessage = strings.invalidUtr, isError = true) }
             return
         }
 
         viewModelScope.launch {
             _state.update { it.copy(isLoading = true) }
-            val res = repo.executeFirebaseTrade(user, isBuy, coins, rate)
-            res.onSuccess { tx ->
+            val res = repo.submitBuyRequest(user, coins, rate, utrNumber, referenceId)
+            res.onSuccess {
                 _state.update {
                     it.copy(
                         isLoading = false,
-                        selectedReceipt = tx,
-                        statusMessage = if (isBuy) strings.buySuccess else strings.sellSuccess,
+                        statusMessage = strings.buyRequestSubmitted,
                         isError = false
                     )
                 }
             }.onFailure { err ->
-                val msg = if (err.message?.contains("INSUFFICIENT") == true) {
-                    strings.insufficientBalance
+                val msg = when {
+                    err.message?.contains("INVALID_UTR") == true -> strings.invalidUtr
+                    err.message?.contains("INVALID_AMOUNT") == true -> strings.invalidAmount
+                    else -> err.message ?: "Request failed"
+                }
+                _state.update { it.copy(isLoading = false, statusMessage = msg, isError = true) }
+            }
+        }
+    }
+
+    fun submitSellRequest(coins: Double, userUpiId: String) {
+        val user = _state.value.currentUser ?: return
+        val rate = _state.value.rateInr
+        if (coins <= 0.0) {
+            _state.update { it.copy(statusMessage = strings.invalidAmount, isError = true) }
+            return
+        }
+        if (coins > user.balance) {
+            _state.update { it.copy(statusMessage = strings.insufficientBalance, isError = true) }
+            return
+        }
+        if (!FormatUtils.isValidUpiId(userUpiId)) {
+            _state.update { it.copy(statusMessage = strings.invalidUpiId, isError = true) }
+            return
+        }
+
+        viewModelScope.launch {
+            _state.update { it.copy(isLoading = true) }
+            val res = repo.submitSellRequest(user, coins, rate, userUpiId)
+            res.onSuccess {
+                _state.update {
+                    it.copy(
+                        isLoading = false,
+                        statusMessage = strings.sellRequestSubmitted,
+                        isError = false
+                    )
+                }
+            }.onFailure { err ->
+                val msg = when {
+                    err.message?.contains("INSUFFICIENT") == true -> strings.insufficientBalance
+                    err.message?.contains("INVALID_UPI") == true -> strings.invalidUpiId
+                    err.message?.contains("INVALID_AMOUNT") == true -> strings.invalidAmount
+                    else -> err.message ?: "Request failed"
+                }
+                _state.update { it.copy(isLoading = false, statusMessage = msg, isError = true) }
+            }
+        }
+    }
+
+    fun approveRequest(request: TradeRequest) {
+        if (!_state.value.isAdmin) return
+        viewModelScope.launch {
+            _state.update { it.copy(isLoading = true) }
+            val res = repo.approveTradeRequest(request)
+            res.onSuccess {
+                _state.update {
+                    it.copy(
+                        isLoading = false,
+                        statusMessage = strings.requestApprovedMsg,
+                        isError = false
+                    )
+                }
+            }.onFailure { err ->
+                val msg = when {
+                    err.message?.contains("ALREADY_PROCESSED") == true -> strings.alreadyProcessedMsg
+                    err.message?.contains("INSUFFICIENT") == true -> strings.insufficientBalance
+                    else -> err.message ?: "Approval failed"
+                }
+                _state.update { it.copy(isLoading = false, statusMessage = msg, isError = true) }
+            }
+        }
+    }
+
+    fun rejectRequest(request: TradeRequest) {
+        if (!_state.value.isAdmin) return
+        viewModelScope.launch {
+            _state.update { it.copy(isLoading = true) }
+            val res = repo.rejectTradeRequest(request)
+            res.onSuccess {
+                _state.update {
+                    it.copy(
+                        isLoading = false,
+                        statusMessage = strings.requestRejectedMsg,
+                        isError = false
+                    )
+                }
+            }.onFailure { err ->
+                val msg = if (err.message?.contains("ALREADY_PROCESSED") == true) {
+                    strings.alreadyProcessedMsg
                 } else {
-                    err.message ?: "Trade failed"
+                    err.message ?: "Rejection failed"
                 }
                 _state.update { it.copy(isLoading = false, statusMessage = msg, isError = true) }
             }
@@ -478,41 +502,6 @@ class WalletViewModel(application: Application) : AndroidViewModel(application) 
             return
         }
 
-        if (_state.value.backendMode == BackendMode.DEMO) {
-            val updatedUser = sender.copy(balance = sender.balance - coins)
-            val tx = WalletTransaction(
-                id = "tx_${System.currentTimeMillis()}",
-                referenceId = FormatUtils.generateReferenceId(),
-                senderId = sender.uid,
-                senderName = sender.name,
-                receiverId = recipient.uid,
-                receiverName = recipient.name,
-                amount = coins,
-                rateInr = rate,
-                inrAmount = coins * rate,
-                type = TxType.SENT,
-                note = note.trim(),
-                timestamp = System.currentTimeMillis()
-            )
-            val updatedTx = listOf(tx) + _state.value.transactions
-            prefs.saveDemoUser(updatedUser)
-            prefs.saveDemoTransactions(updatedTx)
-            _state.update {
-                it.copy(
-                    currentUser = updatedUser,
-                    transactions = updatedTx,
-                    analytics = FormatUtils.computeAnalytics(updatedTx),
-                    recipientInput = "",
-                    recipientLookupState = RecipientLookupState.IDLE,
-                    resolvedRecipient = null,
-                    selectedReceipt = tx,
-                    statusMessage = strings.transferSuccess,
-                    isError = false
-                )
-            }
-            return
-        }
-
         viewModelScope.launch {
             _state.update { it.copy(isLoading = true) }
             val res = repo.executeFirebaseTransfer(sender, recipient, coins, rate, note)
@@ -538,8 +527,6 @@ class WalletViewModel(application: Application) : AndroidViewModel(application) 
             }
         }
     }
-
-    fun demoContacts(): List<UserProfile> = repo.demoContacts()
 
     private fun formatFirebaseError(raw: String?): String {
         val m = raw.orEmpty()

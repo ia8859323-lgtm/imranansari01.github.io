@@ -143,6 +143,43 @@ object FormatUtils {
         return pin.length == 4 && pin.all { it.isDigit() }
     }
 
+    fun isValidUpiId(upiId: String): Boolean {
+        val trimmed = upiId.trim()
+        return trimmed.matches(Regex("^[a-zA-Z0-9._-]{2,256}@[a-zA-Z]{2,64}$"))
+    }
+
+    fun isValidUtr(utr: String): Boolean {
+        val trimmed = utr.trim()
+        return trimmed.matches(Regex("^[A-Za-z0-9]{10,22}$"))
+    }
+
+    fun buildUpiPaymentUri(
+        upiId: String,
+        payeeName: String,
+        amountInr: Double,
+        note: String,
+        trRef: String
+    ): String {
+        val pa = java.net.URLEncoder.encode(upiId.trim(), "UTF-8")
+        val pn = java.net.URLEncoder.encode(payeeName.trim(), "UTF-8")
+        val am = String.format(Locale.US, "%.2f", amountInr.coerceAtLeast(0.0))
+        val tn = java.net.URLEncoder.encode(note.trim().take(50), "UTF-8")
+        val tr = java.net.URLEncoder.encode(trRef.trim().take(35), "UTF-8")
+        return "upi://pay?pa=$pa&pn=$pn&am=$am&cu=INR&tn=$tn&tr=$tr"
+    }
+
+    fun extractUpiTxnRef(response: String?): String? {
+        if (response.isNullOrBlank()) return null
+        val params = response.split("&").mapNotNull { entry ->
+            val idx = entry.indexOf('=')
+            if (idx > 0) entry.substring(0, idx).lowercase(Locale.US) to entry.substring(idx + 1).trim() else null
+        }.toMap()
+        val candidate = params["approvalrefno"]?.takeIf { it.isNotBlank() }
+            ?: params["txnref"]?.takeIf { it.isNotBlank() }
+            ?: params["txnid"]?.takeIf { it.isNotBlank() }
+        return candidate?.takeIf { isValidUtr(it) }
+    }
+
     fun buildQrPayload(profile: UserProfile): String {
         val handle = profile.username.ifBlank { profile.mobile.ifBlank { profile.uid } }
         return "digicoin://pay?uid=${profile.uid}&username=$handle&mobile=${profile.mobile}&name=${profile.name}"

@@ -36,9 +36,51 @@ enum class DashboardTab {
     TRADE, TRANSFER, QR, ANALYTICS, HISTORY
 }
 
-enum class BackendMode {
-    FIREBASE, DEMO
+enum class TradeRequestType(val raw: String) {
+    BUY("buy"),
+    SELL("sell");
+
+    companion object {
+        fun fromRaw(raw: String?): TradeRequestType {
+            return if (raw?.lowercase() == "sell") SELL else BUY
+        }
+    }
 }
+
+enum class TradeRequestStatus(val raw: String) {
+    PENDING("pending"),
+    APPROVED("approved"),
+    REJECTED("rejected");
+
+    companion object {
+        fun fromRaw(raw: String?): TradeRequestStatus {
+            return when (raw?.lowercase()) {
+                "approved" -> APPROVED
+                "rejected" -> REJECTED
+                else -> PENDING
+            }
+        }
+    }
+}
+
+data class TradeRequest(
+    val id: String = "",
+    val referenceId: String = "",
+    val userId: String = "",
+    val userName: String = "",
+    val userEmail: String = "",
+    val type: TradeRequestType = TradeRequestType.BUY,
+    val coins: Double = 0.0,
+    val rateInr: Double = FormatUtils.DEFAULT_RATE_INR,
+    val inrAmount: Double = 0.0,
+    val utrNumber: String = "",
+    val userUpiId: String = "",
+    val merchantUpiId: String = PaymentConfig.MERCHANT_UPI_ID,
+    val status: TradeRequestStatus = TradeRequestStatus.PENDING,
+    val adminNote: String = "",
+    val createdAt: Long = 0L,
+    val processedAt: Long = 0L
+)
 
 data class UserProfile(
     val uid: String = "",

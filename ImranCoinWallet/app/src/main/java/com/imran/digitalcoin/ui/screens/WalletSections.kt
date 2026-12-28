@@ -1,10 +1,13 @@
 package com.imran.digitalcoin.ui.screens
 
 import android.Manifest
+import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -29,14 +32,18 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AccountBalance
+import androidx.compose.material.icons.rounded.AdminPanelSettings
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.CameraAlt
+import androidx.compose.material.icons.rounded.Cancel
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.Search
@@ -44,8 +51,10 @@ import androidx.compose.material.icons.rounded.Send
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Storefront
 import androidx.compose.material.icons.rounded.TrendingUp
+import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
@@ -54,6 +63,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -63,17 +73,21 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
-import com.imran.digitalcoin.data.BackendMode
 import com.imran.digitalcoin.data.FormatUtils
 import com.imran.digitalcoin.data.HistoryFilter
+import com.imran.digitalcoin.data.PaymentConfig
 import com.imran.digitalcoin.data.QrUtils
 import com.imran.digitalcoin.data.TimeRange
+import com.imran.digitalcoin.data.TradeRequest
+import com.imran.digitalcoin.data.TradeRequestStatus
+import com.imran.digitalcoin.data.TradeRequestType
 import com.imran.digitalcoin.data.TxType
 import com.imran.digitalcoin.data.UserProfile
 import com.imran.digitalcoin.data.WalletAnalytics
@@ -101,145 +115,597 @@ import com.imran.digitalcoin.ui.theme.Slate950
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
 
-// ================== 1. TRADE SECTION ==================
+// ================== 1. TRADE SECTION (REAL UPI BUY / SELL) ==================
 @Composable
 fun TradeSection(
     balance: Double,
     rateInr: Double,
+    isAdmin: Boolean,
+    myRequests: List<TradeRequest>,
+    adminRequests: List<TradeRequest>,
     strings: WalletStrings,
-    onTradeConfirmed: (isBuy: Boolean, coins: Double) -> Unit
+    onSubmitBuyRequest: (coins: Double, utrNumber: String, referenceId: String) -> Unit,
+    onSubmitSellRequest: (coins: Double, userUpiId: String) -> Unit,
+    onApproveRequest: (TradeRequest) -> Unit,
+    onRejectRequest: (TradeRequest) -> Unit,
+    onOpenTransfer: () -> Unit,
+    onNotify: (message: String, isError: Boolean) -> Unit
 ) {
+    val context = LocalContext.current
+    var tradeTab by remember { mutableIntStateOf(0) } // 0 = Buy, 1 = Sell
     var amountText by remember { mutableStateOf("10") }
-    var pendingTradeIsBuy by remember { mutableStateOf<Boolean?>(null) }
+    var utrText by remember { mutableStateOf("") }
+    var userUpiText by remember { mutableStateOf("") }
+    var currentRefId by remember { mutableStateOf(FormatUtils.generateReferenceId()) }
+    var confirmAction by remember { mutableStateOf<Pair<TradeRequest, Boolean>?>(null) } // request to isApprove
 
     val parsedAmount = amountText.toDoubleOrNull() ?: 0.0
     val totalInr = parsedAmount * rateInr
-
-    WalletCard {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.Storefront, contentDescription = null, tint = Amber400, modifier = Modifier.size(20.dp))
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(strings.tradeTitle, color = Amber400, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-        }
-        Spacer(modifier = Modifier.height(14.dp))
-
-        DarkInputField(
-            value = amountText,
-            onValueChange = { if (it.matches(Regex("^\\d*\\.?\\d{0,2}$"))) amountText = it },
-            label = strings.amountCoinsLabel,
-            placeholder = "10",
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
-        )
-
-        Spacer(modifier = Modifier.height(10.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("5", "10", "25", "50", "100").forEach { preset ->
-                QuickChip(
-                    label = preset,
-                    selected = amountText == preset,
-                    onClick = { amountText = preset }
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(14.dp))
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(12.dp),
-            color = Slate900,
-            border = BorderStroke(1.dp, Slate700)
-        ) {
-            Row(
-                modifier = Modifier.padding(14.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(strings.totalCostLabel, color = Slate300, fontSize = 13.sp)
-                Text(
-                    text = FormatUtils.formatInr(totalInr),
-                    color = Amber400,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.ExtraBold
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(14.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            GoldButton(
-                text = strings.buyBtn,
-                containerColor = Emerald600,
-                contentColor = Color.White,
-                modifier = Modifier.weight(1f),
-                onClick = { if (parsedAmount > 0) pendingTradeIsBuy = true }
-            )
-            GoldButton(
-                text = strings.sellBtn,
-                containerColor = Rose600,
-                contentColor = Color.White,
-                modifier = Modifier.weight(1f),
-                onClick = { if (parsedAmount > 0) pendingTradeIsBuy = false }
-            )
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-        Text(
-            text = strings.simDisclaimer,
-            color = Slate400,
-            fontSize = 11.sp,
-            lineHeight = 15.sp
+    val upiUri = remember(totalInr, currentRefId) {
+        FormatUtils.buildUpiPaymentUri(
+            upiId = PaymentConfig.MERCHANT_UPI_ID,
+            payeeName = PaymentConfig.MERCHANT_NAME,
+            amountInr = totalInr,
+            note = "ImranCoin $currentRefId",
+            trRef = currentRefId
         )
     }
+    val upiQrBitmap = remember(upiUri) {
+        QrUtils.generateQrBitmap(upiUri, 420)
+    }
 
-    pendingTradeIsBuy?.let { isBuy ->
+    val upiLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val raw = result.data?.getStringExtra("response")
+            ?: result.data?.getStringExtra("Status")
+        val extracted = FormatUtils.extractUpiTxnRef(raw)
+        if (!extracted.isNullOrBlank()) {
+            utrText = extracted
+        }
+    }
+
+    fun copyToClipboard(label: String, text: String, toast: String) {
+        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        cm.setPrimaryClip(ClipData.newPlainText(label, text))
+        Toast.makeText(context, toast, Toast.LENGTH_SHORT).show()
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        WalletCard {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.Storefront, contentDescription = null, tint = Amber400, modifier = Modifier.size(20.dp))
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(strings.tradeTitle, color = Amber400, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // Buy vs Sell Toggle
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Slate900)
+                    .border(1.dp, Slate700, RoundedCornerShape(12.dp))
+                    .padding(4.dp)
+            ) {
+                listOf(strings.buyTab, strings.sellTab).forEachIndexed { idx, label ->
+                    val active = tradeTab == idx
+                    val activeColor = if (idx == 0) Emerald600 else Rose600
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(9.dp))
+                            .background(if (active) activeColor else Color.Transparent)
+                            .clickable { tradeTab = idx }
+                            .padding(vertical = 10.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = label,
+                            color = if (active) Color.White else Slate400,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            DarkInputField(
+                value = amountText,
+                onValueChange = { if (it.matches(Regex("^\\d*\\.?\\d{0,2}$"))) amountText = it },
+                label = strings.amountCoinsLabel,
+                placeholder = "10",
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+            )
+
+            Spacer(modifier = Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("5", "10", "25", "50", "100").forEach { preset ->
+                    QuickChip(
+                        label = preset,
+                        selected = amountText == preset,
+                        onClick = { amountText = preset }
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+                color = Slate900,
+                border = BorderStroke(1.dp, Slate700)
+            ) {
+                Row(
+                    modifier = Modifier.padding(14.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        if (tradeTab == 0) strings.totalCostLabel else strings.totalPayoutLabel,
+                        color = Slate300,
+                        fontSize = 13.sp
+                    )
+                    Text(
+                        text = FormatUtils.formatInr(totalInr),
+                        color = Amber400,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            if (tradeTab == 0) {
+                // ===== BUY WITH UPI (ia8859323@okaxis) =====
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    color = Slate900,
+                    border = BorderStroke(1.dp, Emerald400.copy(alpha = 0.45f))
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(14.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(Icons.Rounded.AccountBalance, contentDescription = null, tint = Emerald400, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(strings.upiPaymentTitle, color = Emerald400, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        }
+
+                        // Merchant UPI ID Row with Copy button
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(10.dp),
+                            color = Slate800,
+                            border = BorderStroke(1.dp, Slate700)
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(strings.merchantUpiLabel, color = Slate400, fontSize = 11.sp)
+                                    Text(
+                                        text = PaymentConfig.MERCHANT_UPI_ID,
+                                        color = Amber400,
+                                        fontSize = 15.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontFamily = FontFamily.Monospace
+                                    )
+                                }
+                                OutlinedButton(
+                                    onClick = {
+                                        copyToClipboard("UPI ID", PaymentConfig.MERCHANT_UPI_ID, strings.upiCopied)
+                                    },
+                                    shape = RoundedCornerShape(8.dp),
+                                    border = BorderStroke(1.dp, Amber400.copy(alpha = 0.6f))
+                                ) {
+                                    Icon(Icons.Rounded.ContentCopy, contentDescription = null, tint = Amber400, modifier = Modifier.size(14.dp))
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(strings.copyUpiBtn, color = Amber400, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+
+                        if (parsedAmount > 0.0) {
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = Color.White,
+                                shadowElevation = 4.dp
+                            ) {
+                                Image(
+                                    bitmap = upiQrBitmap.asImageBitmap(),
+                                    contentDescription = "UPI Payment QR",
+                                    modifier = Modifier
+                                        .size(180.dp)
+                                        .padding(10.dp)
+                                )
+                            }
+                            Text(
+                                text = strings.upiQrHint,
+                                color = Slate400,
+                                fontSize = 11.sp,
+                                textAlign = TextAlign.Center
+                            )
+                            Text(
+                                text = "Ref: $currentRefId",
+                                color = Slate300,
+                                fontSize = 11.sp,
+                                fontFamily = FontFamily.Monospace
+                            )
+
+                            GoldButton(
+                                text = strings.payWithUpiBtn,
+                                icon = Icons.Rounded.OpenInNew,
+                                containerColor = Amber500,
+                                contentColor = Slate950,
+                                modifier = Modifier.fillMaxWidth(),
+                                onClick = {
+                                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(upiUri))
+                                    try {
+                                        upiLauncher.launch(Intent.createChooser(intent, strings.payWithUpiBtn))
+                                    } catch (_: ActivityNotFoundException) {
+                                        onNotify(strings.noUpiAppFound, true)
+                                    }
+                                }
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
+                DarkInputField(
+                    value = utrText,
+                    onValueChange = { if (it.length <= 22) utrText = it.replace(" ", "") },
+                    label = strings.utrLabel,
+                    placeholder = strings.utrHint
+                )
+
+                Spacer(modifier = Modifier.height(12.dp))
+                GoldButton(
+                    text = strings.submitBuyRequestBtn,
+                    containerColor = Emerald600,
+                    contentColor = Color.White,
+                    enabled = parsedAmount > 0.0,
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = {
+                        if (!FormatUtils.isValidUtr(utrText)) {
+                            onNotify(strings.invalidUtr, true)
+                        } else {
+                            val submittedRef = currentRefId
+                            val submittedUtr = utrText.trim()
+                            utrText = ""
+                            currentRefId = FormatUtils.generateReferenceId()
+                            onSubmitBuyRequest(parsedAmount, submittedUtr, submittedRef)
+                        }
+                    }
+                )
+
+                Spacer(modifier = Modifier.height(10.dp))
+                Text(
+                    text = strings.upiVerificationNote,
+                    color = Slate400,
+                    fontSize = 11.sp,
+                    lineHeight = 15.sp
+                )
+            } else {
+                // ===== SELL / WITHDRAW TO USER UPI =====
+                DarkInputField(
+                    value = userUpiText,
+                    onValueChange = { userUpiText = it.replace(" ", "") },
+                    label = strings.userUpiLabel,
+                    placeholder = strings.userUpiHint
+                )
+
+                Spacer(modifier = Modifier.height(12.dp))
+                GoldButton(
+                    text = strings.submitSellRequestBtn,
+                    containerColor = Rose600,
+                    contentColor = Color.White,
+                    enabled = parsedAmount > 0.0 && parsedAmount <= balance,
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = {
+                        if (!FormatUtils.isValidUpiId(userUpiText)) {
+                            onNotify(strings.invalidUpiId, true)
+                        } else {
+                            val upi = userUpiText.trim()
+                            userUpiText = ""
+                            onSubmitSellRequest(parsedAmount, upi)
+                        }
+                    }
+                )
+
+                Spacer(modifier = Modifier.height(10.dp))
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable { onOpenTransfer() },
+                    shape = RoundedCornerShape(10.dp),
+                    color = Slate900,
+                    border = BorderStroke(1.dp, Slate700)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Rounded.Send, contentDescription = null, tint = Amber400, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(strings.sellP2pTip, color = Slate300, fontSize = 11.sp, lineHeight = 15.sp)
+                    }
+                }
+            }
+        }
+
+        // ===== ADMIN APPROVAL PANEL (ONLY FOR ADMIN_EMAIL) =====
+        if (isAdmin) {
+            val pendingCount = adminRequests.count { it.status == TradeRequestStatus.PENDING }
+            WalletCard(borderColor = Amber500.copy(alpha = 0.65f)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.AdminPanelSettings, contentDescription = null, tint = Amber400, modifier = Modifier.size(20.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(strings.adminPanelTitle, color = Amber400, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = if (pendingCount > 0) Amber500.copy(alpha = 0.2f) else Slate700
+                    ) {
+                        Text(
+                            text = "${strings.adminPendingCount} $pendingCount",
+                            color = if (pendingCount > 0) Amber400 else Slate300,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+                if (adminRequests.isEmpty()) {
+                    Text(strings.noAdminRequests, color = Slate400, fontSize = 12.sp)
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        adminRequests.take(15).forEach { req ->
+                            AdminRequestRow(
+                                request = req,
+                                strings = strings,
+                                onCopy = { value -> copyToClipboard("Ref", value, strings.utrCopied) },
+                                onApprove = { confirmAction = req to true },
+                                onReject = { confirmAction = req to false }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // ===== USER'S OWN BUY / SELL REQUESTS =====
+        if (myRequests.isNotEmpty()) {
+            WalletCard {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.VerifiedUser, contentDescription = null, tint = Sky400, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(strings.myRequestsTitle, color = Sky400, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    myRequests.take(10).forEach { req ->
+                        UserRequestRow(request = req, strings = strings)
+                    }
+                }
+            }
+        }
+    }
+
+    confirmAction?.let { (req, isApprove) ->
+        val refDetail = if (req.type == TradeRequestType.BUY) "UTR: ${req.utrNumber}" else "UPI: ${req.userUpiId}"
         AlertDialog(
-            onDismissRequest = { pendingTradeIsBuy = null },
+            onDismissRequest = { confirmAction = null },
             containerColor = Slate800,
             shape = RoundedCornerShape(20.dp),
             title = {
                 Text(
-                    text = if (isBuy) strings.confirmBuyTitle else strings.confirmSellTitle,
-                    color = if (isBuy) Emerald400 else Rose400,
+                    text = if (isApprove) strings.confirmApproveTitle else strings.confirmRejectTitle,
+                    color = if (isApprove) Emerald400 else Rose400,
                     fontWeight = FontWeight.Bold
                 )
             },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("${req.type.name} • ${req.userName}", color = Color.White, fontWeight = FontWeight.Bold)
                     Text(
-                        "${FormatUtils.formatCoins(parsedAmount)} ${strings.coinsUnit} = ${FormatUtils.formatInr(totalInr)}",
-                        color = Color.White,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 16.sp
+                        "${FormatUtils.formatCoins(req.coins)} ${strings.coinsUnit} = ${FormatUtils.formatInr(req.inrAmount)}",
+                        color = Amber400,
+                        fontWeight = FontWeight.ExtraBold
                     )
-                    Text(
-                        "Balance: ${FormatUtils.formatCoins(balance)} → ${
-                            FormatUtils.formatCoins(if (isBuy) balance + parsedAmount else (balance - parsedAmount).coerceAtLeast(0.0))
-                        } ${strings.coinsUnit}",
-                        color = Slate300,
-                        fontSize = 12.sp
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(strings.simDisclaimer, color = Slate400, fontSize = 11.sp)
+                    Text(refDetail, color = Slate300, fontSize = 12.sp, fontFamily = FontFamily.Monospace)
                 }
             },
             confirmButton = {
                 GoldButton(
-                    text = strings.confirmBtn,
-                    containerColor = if (isBuy) Emerald600 else Rose600,
+                    text = if (isApprove) strings.approveBtn else strings.rejectBtn,
+                    containerColor = if (isApprove) Emerald600 else Rose600,
                     contentColor = Color.White,
                     onClick = {
-                        val amt = parsedAmount
-                        pendingTradeIsBuy = null
-                        onTradeConfirmed(isBuy, amt)
+                        confirmAction = null
+                        if (isApprove) onApproveRequest(req) else onRejectRequest(req)
                     }
                 )
             },
             dismissButton = {
-                TextButton(onClick = { pendingTradeIsBuy = null }) {
+                TextButton(onClick = { confirmAction = null }) {
                     Text(strings.cancelBtn, color = Slate300)
                 }
             }
         )
+    }
+}
+
+@Composable
+private fun UserRequestRow(request: TradeRequest, strings: WalletStrings) {
+    val isBuy = request.type == TradeRequestType.BUY
+    val (statusLabel, statusColor) = when (request.status) {
+        TradeRequestStatus.PENDING -> strings.statusPending to Amber400
+        TradeRequestStatus.APPROVED -> strings.statusApproved to Emerald400
+        TradeRequestStatus.REJECTED -> strings.statusRejected to Rose400
+    }
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        color = Slate900,
+        border = BorderStroke(1.dp, Slate700)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = "${if (isBuy) strings.buyTab else strings.sellTab} • ${FormatUtils.formatCoins(request.coins)} ${strings.coinsUnit}",
+                    color = Color.White,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = if (isBuy) "UTR: ${request.utrNumber}" else "UPI: ${request.userUpiId}",
+                    color = Slate400,
+                    fontSize = 11.sp,
+                    fontFamily = FontFamily.Monospace
+                )
+                Text(
+                    text = FormatUtils.formatShortTime(request.createdAt),
+                    color = Slate400,
+                    fontSize = 10.sp
+                )
+            }
+            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(FormatUtils.formatInr(request.inrAmount), color = Amber400, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = statusColor.copy(alpha = 0.16f)
+                ) {
+                    Text(
+                        text = statusLabel,
+                        color = statusColor,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AdminRequestRow(
+    request: TradeRequest,
+    strings: WalletStrings,
+    onCopy: (String) -> Unit,
+    onApprove: () -> Unit,
+    onReject: () -> Unit
+) {
+    val isBuy = request.type == TradeRequestType.BUY
+    val isPending = request.status == TradeRequestStatus.PENDING
+    val refValue = if (isBuy) request.utrNumber else request.userUpiId
+    val (statusLabel, statusColor) = when (request.status) {
+        TradeRequestStatus.PENDING -> strings.statusPending to Amber400
+        TradeRequestStatus.APPROVED -> strings.statusApproved to Emerald400
+        TradeRequestStatus.REJECTED -> strings.statusRejected to Rose400
+    }
+
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        color = Slate900,
+        border = BorderStroke(1.dp, if (isPending) Amber500.copy(alpha = 0.5f) else Slate700)
+    ) {
+        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "${if (isBuy) "BUY" else "SELL"} • ${request.userName}",
+                    color = if (isBuy) Emerald400 else Rose400,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.ExtraBold
+                )
+                Text(statusLabel, color = statusColor, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            }
+            if (request.userEmail.isNotBlank()) {
+                Text(request.userEmail, color = Slate400, fontSize = 11.sp)
+            }
+            Text(
+                text = "${FormatUtils.formatCoins(request.coins)} ${strings.coinsUnit} = ${FormatUtils.formatInr(request.inrAmount)}",
+                color = Amber400,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = if (isBuy) "UTR: $refValue" else "UPI: $refValue",
+                    color = Slate300,
+                    fontSize = 11.sp,
+                    fontFamily = FontFamily.Monospace,
+                    modifier = Modifier.weight(1f)
+                )
+                TextButton(onClick = { onCopy(refValue) }) {
+                    Icon(Icons.Rounded.ContentCopy, contentDescription = null, tint = Amber400, modifier = Modifier.size(14.dp))
+                    Spacer(modifier = Modifier.width(3.dp))
+                    Text(strings.copyUtrBtn, color = Amber400, fontSize = 11.sp)
+                }
+            }
+            if (isPending) {
+                HorizontalDivider(color = Slate700)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    GoldButton(
+                        text = strings.approveBtn,
+                        icon = Icons.Rounded.CheckCircle,
+                        containerColor = Emerald600,
+                        contentColor = Color.White,
+                        modifier = Modifier.weight(1f),
+                        onClick = onApprove
+                    )
+                    GoldButton(
+                        text = strings.rejectBtn,
+                        icon = Icons.Rounded.Cancel,
+                        containerColor = Rose600,
+                        contentColor = Color.White,
+                        modifier = Modifier.weight(1f),
+                        onClick = onReject
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -248,8 +714,6 @@ fun TradeSection(
 fun TransferSection(
     balance: Double,
     rateInr: Double,
-    backendMode: BackendMode,
-    demoContacts: List<UserProfile>,
     recipientInput: String,
     lookupState: RecipientLookupState,
     resolvedRecipient: UserProfile?,
@@ -301,18 +765,6 @@ fun TransferSection(
             RecipientLookupState.NOT_FOUND -> Text(strings.recipientNotFound, color = Rose400, fontSize = 12.sp)
             RecipientLookupState.SELF -> Text(strings.cannotSendSelf, color = Rose400, fontSize = 12.sp)
             RecipientLookupState.IDLE -> {}
-        }
-
-        if (backendMode == BackendMode.DEMO && demoContacts.isNotEmpty()) {
-            Spacer(modifier = Modifier.height(10.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                demoContacts.forEach { contact ->
-                    QuickChip(
-                        label = contact.name.substringBefore(" "),
-                        onClick = { onRecipientChange(contact.username) }
-                    )
-                }
-            }
         }
 
         Spacer(modifier = Modifier.height(12.dp))

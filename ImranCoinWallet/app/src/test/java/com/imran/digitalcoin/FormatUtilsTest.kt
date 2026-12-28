@@ -68,4 +68,35 @@ class FormatUtilsTest {
         assertTrue(week.size >= 5)
         assertTrue(FormatUtils.percentChange(week) > 0.0)
     }
+
+    @Test
+    fun validatesUpiIdUtrAndPaymentUri() {
+        assertTrue(FormatUtils.isValidUpiId("ia8859323@okaxis"))
+        assertTrue(FormatUtils.isValidUpiId("user.name-1@ybl"))
+        assertFalse(FormatUtils.isValidUpiId("invalid-upi"))
+        assertFalse(FormatUtils.isValidUpiId("name@"))
+
+        assertTrue(FormatUtils.isValidUtr("432156789012"))
+        assertTrue(FormatUtils.isValidUtr("DCW12345ABCD"))
+        assertFalse(FormatUtils.isValidUtr("12345"))
+        assertFalse(FormatUtils.isValidUtr("bad utr with space"))
+
+        val uri = FormatUtils.buildUpiPaymentUri(
+            upiId = "ia8859323@okaxis",
+            payeeName = "Imran Ansari",
+            amountInr = 250.0,
+            note = "ImranCoin DCW-12345678",
+            trRef = "DCW-12345678"
+        )
+        assertTrue(uri.startsWith("upi://pay?"))
+        assertTrue(uri.contains("pa=ia8859323%40okaxis"))
+        assertTrue(uri.contains("am=250.00"))
+        assertTrue(uri.contains("cu=INR"))
+
+        assertEquals(
+            "432156789012",
+            FormatUtils.extractUpiTxnRef("txnId=ABC1234567&Status=SUCCESS&ApprovalRefNo=432156789012")
+        )
+        assertEquals(null, FormatUtils.extractUpiTxnRef("Status=FAILURE&ApprovalRefNo=123"))
+    }
 }

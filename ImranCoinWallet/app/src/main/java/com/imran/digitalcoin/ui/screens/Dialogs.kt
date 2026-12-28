@@ -41,7 +41,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.imran.digitalcoin.data.BackendMode
 import com.imran.digitalcoin.data.FormatUtils
 import com.imran.digitalcoin.data.QrUtils
 import com.imran.digitalcoin.data.TxType
@@ -181,7 +180,7 @@ private fun ReceiptRow(label: String, value: String, mono: Boolean = false, high
 @Composable
 fun SettingsDialog(
     user: UserProfile,
-    backendMode: BackendMode,
+    isAdmin: Boolean,
     isPinEnabled: Boolean,
     strings: WalletStrings,
     onSetupOrChangePin: () -> Unit,
@@ -207,8 +206,8 @@ fun SettingsDialog(
                     fontWeight = FontWeight.Bold
                 )
                 StatusPill(
-                    label = if (backendMode == BackendMode.FIREBASE) strings.liveBadge else strings.demoBadge,
-                    isLive = backendMode == BackendMode.FIREBASE
+                    label = if (isAdmin) strings.adminBadge else strings.liveBadge,
+                    isLive = true
                 )
             }
         },

@@ -59,7 +59,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.imran.digitalcoin.data.BackendMode
 import com.imran.digitalcoin.data.DashboardTab
 import com.imran.digitalcoin.data.FormatUtils
 import com.imran.digitalcoin.data.UserProfile
@@ -139,8 +138,8 @@ fun DashboardScreen(
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
                                     StatusPill(
-                                        label = if (state.backendMode == BackendMode.FIREBASE) strings.liveBadge else strings.demoBadge,
-                                        isLive = state.backendMode == BackendMode.FIREBASE
+                                        label = if (state.isAdmin) strings.adminBadge else strings.liveBadge,
+                                        isLive = true
                                     )
                                 }
                                 Text(
@@ -234,20 +233,28 @@ fun DashboardScreen(
                     DashboardTab.TRADE -> TradeSection(
                         balance = user.balance,
                         rateInr = state.rateInr,
+                        isAdmin = state.isAdmin,
+                        myRequests = state.myTradeRequests,
+                        adminRequests = state.adminTradeRequests,
                         strings = strings,
-                        onTradeConfirmed = { isBuy, coins ->
-                            if (state.isPinEnabled && !isBuy) {
-                                onAuthorizeWithPin { viewModel.executeTrade(false, coins) }
+                        onSubmitBuyRequest = { coins, utr, refId ->
+                            viewModel.submitBuyRequest(coins, utr, refId)
+                        },
+                        onSubmitSellRequest = { coins, userUpiId ->
+                            if (state.isPinEnabled) {
+                                onAuthorizeWithPin { viewModel.submitSellRequest(coins, userUpiId) }
                             } else {
-                                viewModel.executeTrade(isBuy, coins)
+                                viewModel.submitSellRequest(coins, userUpiId)
                             }
-                        }
+                        },
+                        onApproveRequest = { req -> viewModel.approveRequest(req) },
+                        onRejectRequest = { req -> viewModel.rejectRequest(req) },
+                        onOpenTransfer = { viewModel.selectTab(DashboardTab.TRANSFER) },
+                        onNotify = { msg, isErr -> viewModel.showMessage(msg, isErr) }
                     )
                     DashboardTab.TRANSFER -> TransferSection(
                         balance = user.balance,
                         rateInr = state.rateInr,
-                        backendMode = state.backendMode,
-                        demoContacts = viewModel.demoContacts(),
                         recipientInput = state.recipientInput,
                         lookupState = state.recipientLookupState,
                         resolvedRecipient = state.resolvedRecipient,
@@ -305,7 +312,7 @@ fun DashboardScreen(
     if (showSettings) {
         SettingsDialog(
             user = user,
-            backendMode = state.backendMode,
+            isAdmin = state.isAdmin,
             isPinEnabled = state.isPinEnabled,
             strings = strings,
             onSetupOrChangePin = {

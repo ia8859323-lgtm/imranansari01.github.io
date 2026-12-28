@@ -67,9 +67,6 @@ class MainActivity : ComponentActivity() {
                                 },
                                 onSignInFirebase = { email, pass ->
                                     viewModel.signInFirebase(email, pass)
-                                },
-                                onEnterDemo = { name, email, mobile, username, pin ->
-                                    viewModel.enterDemoMode(name, email, mobile, username, pin)
                                 }
                             )
                         }

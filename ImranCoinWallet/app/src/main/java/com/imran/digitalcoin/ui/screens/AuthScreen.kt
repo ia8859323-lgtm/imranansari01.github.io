@@ -23,13 +23,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.MonetizationOn
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -63,9 +61,7 @@ import com.imran.digitalcoin.ui.theme.Emerald600
 import com.imran.digitalcoin.ui.theme.Rose400
 import com.imran.digitalcoin.ui.theme.Slate300
 import com.imran.digitalcoin.ui.theme.Slate400
-import com.imran.digitalcoin.ui.theme.Slate600
 import com.imran.digitalcoin.ui.theme.Slate700
-import com.imran.digitalcoin.ui.theme.Slate800
 import com.imran.digitalcoin.ui.theme.Slate900
 import com.imran.digitalcoin.ui.theme.Slate950
 
@@ -77,8 +73,7 @@ fun AuthScreen(
     authError: String?,
     onToggleLanguage: () -> Unit,
     onRegisterFirebase: (name: String, email: String, mobile: String, username: String, password: String, pin: String) -> Unit,
-    onSignInFirebase: (email: String, password: String) -> Unit,
-    onEnterDemo: (name: String, email: String, mobile: String, username: String, pin: String) -> Unit
+    onSignInFirebase: (email: String, password: String) -> Unit
 ) {
     var modeTab by remember { mutableIntStateOf(0) } // 0 = New Account (2-step), 1 = Sign In
     var regStep by remember { mutableIntStateOf(1) } // 1 = Mobile, 2 = Profile
@@ -393,37 +388,6 @@ fun AuthScreen(
                 }
 
                 Spacer(modifier = Modifier.height(2.dp))
-                OutlinedButton(
-                    onClick = {
-                        onEnterDemo(
-                            name.ifBlank { "Imran Ansari" },
-                            email.ifBlank { "imran@digicoin.app" },
-                            mobile.ifBlank { "9876543210" },
-                            username.ifBlank { "imran@digicoin" },
-                            if (FormatUtils.isValidPin(pin)) pin else ""
-                        )
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(46.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.dp, Slate600)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.PlayArrow,
-                        contentDescription = null,
-                        tint = Amber400,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = strings.tryDemoBtn,
-                        color = Slate300,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 13.sp
-                    )
-                }
-
                 Text(
                     text = strings.firebaseNote,
                     color = Slate400,
