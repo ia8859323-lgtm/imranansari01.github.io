@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Imran Jarvis AI</string>
+    <string name="accessibility_service_label">Imran Jarvis Screen Operator</string>
+    <string name="accessibility_service_desc">Imran Jarvis को आपकी अनुमति से स्क्रीन स्क्रॉल करने, बटन दबाने, होम/बैक/स्क्रीनशॉट लेने और टेक्स्ट टाइप करने की सुविधा देता है। UPI/बैंकिंग व पासवर्ड स्क्रीन पर ऑटो-एक्शन सुरक्षा के लिए ब्लॉक रहते हैं।</string>
+</resources>

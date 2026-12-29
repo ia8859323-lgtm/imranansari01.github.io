@@ -1,0 +1,689 @@
+package com.imran.jarvis.ui.screens
+
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AccessibilityNew
+import androidx.compose.material.icons.rounded.ArrowDownward
+import androidx.compose.material.icons.rounded.ArrowUpward
+import androidx.compose.material.icons.rounded.BatteryChargingFull
+import androidx.compose.material.icons.rounded.Brightness6
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.FlashlightOn
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.Psychology
+import androidx.compose.material.icons.rounded.Screenshot
+import androidx.compose.material.icons.rounded.Send
+import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material.icons.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.Warning
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.imran.jarvis.core.GlobalNavAction
+import com.imran.jarvis.core.JarvisAction
+import com.imran.jarvis.core.JarvisSafetyGuard
+import com.imran.jarvis.core.OrbState
+import com.imran.jarvis.core.SettingTarget
+import com.imran.jarvis.ui.JarvisUiState
+import com.imran.jarvis.ui.theme.AlertRose
+import com.imran.jarvis.ui.theme.ArcBlue
+import com.imran.jarvis.ui.theme.ArcCyan
+import com.imran.jarvis.ui.theme.BorderCyan
+import com.imran.jarvis.ui.theme.CardSlate
+import com.imran.jarvis.ui.theme.OkEmerald
+import com.imran.jarvis.ui.theme.PanelDark
+import com.imran.jarvis.ui.theme.SpaceBg
+import com.imran.jarvis.ui.theme.TextHi
+import com.imran.jarvis.ui.theme.TextMid
+import com.imran.jarvis.ui.theme.WarnAmber
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+@Composable
+fun AssistantTab(
+    state: JarvisUiState,
+    onMicToggle: () -> Unit,
+    onSendText: (String) -> Unit
+) {
+    var input by remember { mutableStateOf("") }
+
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        // Animated Arc-Reactor Voice Orb Card
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(22.dp),
+            colors = CardDefaults.cardColors(containerColor = CardSlate),
+            border = BorderStroke(1.dp, if (state.orbState == OrbState.LISTENING) OkEmerald else BorderCyan)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 18.dp, horizontal = 14.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                ArcReactorOrb(state = state.orbState, onClick = onMicToggle)
+                val statusLabel = when (state.orbState) {
+                    OrbState.IDLE -> "बोलने के लिए ऑर्ब दबाएँ"
+                    OrbState.LISTENING -> "सुन रहा हूँ..."
+                    OrbState.THINKING -> "सोच रहा हूँ..."
+                    OrbState.SPEAKING -> "बोल रहा हूँ..."
+                }
+                Text(
+                    text = statusLabel,
+                    color = if (state.orbState == OrbState.LISTENING) OkEmerald else ArcCyan,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                if (state.partialTranscript.isNotBlank()) {
+                    Text(
+                        text = "\"${state.partialTranscript}\"",
+                        color = TextHi,
+                        fontSize = 12.sp
+                    )
+                }
+                Text(
+                    text = if (state.geminiApiKey.isNotBlank()) "🧠 Gemini AI + Offline Control" else "⚡ Offline Full Mobile Control",
+                    color = TextMid,
+                    fontSize = 10.sp
+                )
+            }
+        }
+
+        // Quick Voice Command Chips
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            listOf(
+                "टॉर्च चालू करो",
+                "बैटरी बताओ",
+                "YouTube खोलो",
+                "नीचे स्क्रॉल करो",
+                "नोटिफिकेशन खोलो",
+                "स्क्रीनशॉट लो",
+                "समय क्या हुआ"
+            ).forEach { cmd ->
+                Surface(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable { onSendText(cmd) },
+                    shape = RoundedCornerShape(12.dp),
+                    color = PanelDark,
+                    border = BorderStroke(1.dp, BorderCyan)
+                ) {
+                    Text(
+                        text = cmd,
+                        color = ArcCyan,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp)
+                    )
+                }
+            }
+        }
+
+        // Command Input Row
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            OutlinedTextField(
+                value = input,
+                onValueChange = { input = it },
+                placeholder = { Text("आदेश लिखें (हिंदी / English)...", color = TextMid, fontSize = 12.sp) },
+                singleLine = true,
+                modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(14.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = PanelDark,
+                    unfocusedContainerColor = PanelDark,
+                    focusedBorderColor = ArcCyan,
+                    unfocusedBorderColor = BorderCyan,
+                    focusedTextColor = TextHi,
+                    unfocusedTextColor = TextHi
+                )
+            )
+            Surface(
+                onClick = {
+                    val t = input.trim()
+                    if (t.isNotEmpty()) {
+                        input = ""
+                        onSendText(t)
+                    }
+                },
+                shape = CircleShape,
+                color = ArcCyan,
+                modifier = Modifier.size(48.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(Icons.Rounded.Send, contentDescription = "Send", tint = SpaceBg, modifier = Modifier.size(20.dp))
+                }
+            }
+        }
+
+        // Chat Transcript
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            state.messages.takeLast(20).reversed().forEach { msg ->
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    color = if (msg.fromUser) ArcBlue.copy(alpha = 0.14f) else CardSlate,
+                    border = BorderStroke(1.dp, if (msg.fromUser) ArcBlue.copy(alpha = 0.4f) else BorderCyan)
+                ) {
+                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(
+                                text = if (msg.fromUser) "आप" else "Imran Jarvis",
+                                color = if (msg.fromUser) ArcBlue else ArcCyan,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            msg.tag?.let {
+                                Text(it, color = OkEmerald, fontSize = 9.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                        Text(msg.text, color = TextHi, fontSize = 12.sp)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ArcReactorOrb(state: OrbState, onClick: () -> Unit) {
+    val infinite = rememberInfiniteTransition(label = "orb")
+    val pulse by infinite.animateFloat(
+        initialValue = 0.90f,
+        targetValue = 1.08f,
+        animationSpec = infiniteRepeatable(tween(900, easing = LinearEasing), RepeatMode.Reverse),
+        label = "pulse"
+    )
+    val rot by infinite.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(tween(6000, easing = LinearEasing), RepeatMode.Restart),
+        label = "rot"
+    )
+    val orbColor = when (state) {
+        OrbState.LISTENING -> OkEmerald
+        OrbState.THINKING -> WarnAmber
+        OrbState.SPEAKING -> ArcBlue
+        OrbState.IDLE -> ArcCyan
+    }
+
+    Box(
+        modifier = Modifier
+            .size(132.dp)
+            .clip(CircleShape)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(modifier = Modifier.size(132.dp)) {
+            val r = (size.minDimension / 2f) * pulse
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(orbColor.copy(alpha = 0.35f), Color.Transparent)
+                ),
+                radius = r
+            )
+            drawArc(
+                color = orbColor.copy(alpha = 0.85f),
+                startAngle = rot,
+                sweepAngle = 220f,
+                useCenter = false,
+                style = Stroke(width = 6f)
+            )
+            drawArc(
+                color = ArcBlue.copy(alpha = 0.55f),
+                startAngle = -rot * 1.4f,
+                sweepAngle = 140f,
+                useCenter = false,
+                style = Stroke(width = 4f)
+            )
+            drawCircle(color = PanelDark, radius = 34.dp.toPx())
+            drawCircle(color = orbColor, radius = 34.dp.toPx(), style = Stroke(width = 3f))
+        }
+        Icon(
+            imageVector = if (state == OrbState.LISTENING) Icons.Rounded.Stop else Icons.Rounded.Mic,
+            contentDescription = "Speak",
+            tint = orbColor,
+            modifier = Modifier.size(30.dp)
+        )
+    }
+}
+
+@Composable
+fun ControlTab(
+    isAccessibilityOn: Boolean,
+    isOverlayRunning: Boolean,
+    onToggleOverlay: (Boolean) -> Unit,
+    onOpenAccessibility: () -> Unit,
+    onDirectAction: (JarvisAction, String) -> Unit
+) {
+    var torchOn by remember { mutableStateOf(false) }
+
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        // Screen Operator Setup Card
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(18.dp),
+            colors = CardDefaults.cardColors(containerColor = CardSlate),
+            border = BorderStroke(1.dp, if (isAccessibilityOn) OkEmerald else WarnAmber)
+        ) {
+            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            Icons.Rounded.AccessibilityNew,
+                            contentDescription = null,
+                            tint = if (isAccessibilityOn) OkEmerald else WarnAmber,
+                            modifier = Modifier.size(22.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Screen Operator (Accessibility)", color = TextHi, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Text(
+                        text = if (isAccessibilityOn) "ON" else "OFF",
+                        color = if (isAccessibilityOn) OkEmerald else WarnAmber,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontFamily = FontFamily.Monospace
+                    )
+                }
+                Text(
+                    text = "स्क्रॉल, ऑटो-टैप, बैक, होम, स्क्रीनशॉट, लॉक और स्क्रीन पढ़ने के लिए Accessibility चालू करें। (Banking/UPI/Password पर सुरक्षा लॉक रहता है।)",
+                    color = TextMid,
+                    fontSize = 11.sp
+                )
+                Button(
+                    onClick = onOpenAccessibility,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (isAccessibilityOn) OkEmerald else WarnAmber,
+                        contentColor = SpaceBg
+                    )
+                ) {
+                    Text(
+                        text = if (isAccessibilityOn) "✓ चालू है (सेटिंग खोलें)" else "Accessibility चालू करें",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.sp
+                    )
+                }
+            }
+        }
+
+        // Floating Bubble Toggle
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = CardSlate),
+            border = BorderStroke(1.dp, BorderCyan)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(14.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("फ़्लोटिंग Jarvis बबल (Overlay)", color = TextHi, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Text("किसी भी ऐप के ऊपर 1-टैप में Jarvis बुलाएँ", color = TextMid, fontSize = 11.sp)
+                }
+                Switch(
+                    checked = isOverlayRunning,
+                    onCheckedChange = onToggleOverlay,
+                    colors = SwitchDefaults.colors(checkedThumbColor = SpaceBg, checkedTrackColor = ArcCyan)
+                )
+            }
+        }
+
+        // Hardware Quick Control Grid
+        Text("त्वरित फ़ोन कंट्रोल", color = ArcCyan, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            QuickTile(
+                label = if (torchOn) "टॉर्च बंद" else "टॉर्च चालू",
+                icon = Icons.Rounded.FlashlightOn,
+                accent = if (torchOn) WarnAmber else ArcCyan,
+                modifier = Modifier.weight(1f)
+            ) {
+                torchOn = !torchOn
+                onDirectAction(JarvisAction.SetTorch(torchOn), "TORCH")
+            }
+            QuickTile("वॉल्यूम +", Icons.Rounded.VolumeUp, ArcCyan, Modifier.weight(1f)) {
+                onDirectAction(JarvisAction.VolumeAdjust("up"), "VOLUME")
+            }
+            QuickTile("ब्राइटनेस +", Icons.Rounded.Brightness6, ArcBlue, Modifier.weight(1f)) {
+                onDirectAction(JarvisAction.BrightnessAdjust("up"), "BRIGHTNESS")
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            QuickTile("स्क्रीनशॉट", Icons.Rounded.Screenshot, OkEmerald, Modifier.weight(1f)) {
+                onDirectAction(JarvisAction.GlobalNav(GlobalNavAction.SCREENSHOT), "NAV")
+            }
+            QuickTile("फ़ोन लॉक", Icons.Rounded.Lock, AlertRose, Modifier.weight(1f)) {
+                onDirectAction(JarvisAction.GlobalNav(GlobalNavAction.LOCK_SCREEN), "NAV")
+            }
+            QuickTile("नोटिफिकेशन", Icons.Rounded.Notifications, ArcCyan, Modifier.weight(1f)) {
+                onDirectAction(JarvisAction.GlobalNav(GlobalNavAction.NOTIFICATIONS), "NAV")
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            QuickTile("नीचे स्क्रॉल", Icons.Rounded.ArrowDownward, ArcBlue, Modifier.weight(1f)) {
+                onDirectAction(JarvisAction.Scroll("down"), "SCROLL")
+            }
+            QuickTile("ऊपर स्क्रॉल", Icons.Rounded.ArrowUpward, ArcBlue, Modifier.weight(1f)) {
+                onDirectAction(JarvisAction.Scroll("up"), "SCROLL")
+            }
+            QuickTile("बैटरी / RAM", Icons.Rounded.BatteryChargingFull, OkEmerald, Modifier.weight(1f)) {
+                onDirectAction(JarvisAction.DeviceStatus, "STATUS")
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            QuickTile("होम", Icons.Rounded.Home, TextHi, Modifier.weight(1f)) {
+                onDirectAction(JarvisAction.GlobalNav(GlobalNavAction.HOME), "NAV")
+            }
+            QuickTile("Wi-Fi", Icons.Rounded.CheckCircle, ArcCyan, Modifier.weight(1f)) {
+                onDirectAction(JarvisAction.OpenSetting(SettingTarget.WIFI), "SETTING")
+            }
+            QuickTile("120Hz डिस्प्ले", Icons.Rounded.Warning, WarnAmber, Modifier.weight(1f)) {
+                onDirectAction(JarvisAction.OpenSetting(SettingTarget.DISPLAY), "SETTING")
+            }
+        }
+    }
+}
+
+@Composable
+private fun QuickTile(
+    label: String,
+    icon: ImageVector,
+    accent: Color,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Surface(
+        modifier = modifier
+            .height(74.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(14.dp),
+        color = CardSlate,
+        border = BorderStroke(1.dp, accent.copy(alpha = 0.35f))
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+            modifier = Modifier.padding(6.dp)
+        ) {
+            Icon(icon, contentDescription = label, tint = accent, modifier = Modifier.size(22.dp))
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(label, color = TextHi, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        }
+    }
+}
+
+@Composable
+fun BrainTab(
+    state: JarvisUiState,
+    onSaveKey: (String) -> Unit,
+    onSetHindi: (Boolean) -> Unit,
+    onSetTts: (Boolean) -> Unit,
+    onClearHistory: () -> Unit
+) {
+    var keyDraft by remember(state.geminiApiKey) { mutableStateOf(state.geminiApiKey) }
+    var showKey by remember { mutableStateOf(false) }
+
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(18.dp),
+            colors = CardDefaults.cardColors(containerColor = CardSlate),
+            border = BorderStroke(1.dp, ArcCyan.copy(alpha = 0.45f))
+        ) {
+            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.Psychology, contentDescription = null, tint = ArcCyan, modifier = Modifier.size(22.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Gemini AI Brain (वैकल्पिक)", color = TextHi, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                }
+                Text(
+                    text = "Offline मोड में सारे फ़ोन कंट्रोल तुरंत चलते हैं। यदि आप स्मार्ट बातचीत और मल्टी-स्टेप टास्क चाहते हैं, तो अपनी निजी Gemini API Key (aistudio.google.com से) यहाँ सुरक्षित रूप से सेव करें। Key केवल आपके फ़ोन में रहेगी।",
+                    color = TextMid,
+                    fontSize = 11.sp
+                )
+                OutlinedTextField(
+                    value = keyDraft,
+                    onValueChange = { keyDraft = it },
+                    label = { Text("Gemini API Key (AIza...)", color = TextMid, fontSize = 11.sp) },
+                    singleLine = true,
+                    visualTransformation = if (showKey) VisualTransformation.None else PasswordVisualTransformation(),
+                    trailingIcon = {
+                        IconButton(onClick = { showKey = !showKey }) {
+                            Icon(
+                                if (showKey) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                                contentDescription = null,
+                                tint = TextMid
+                            )
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = PanelDark,
+                        unfocusedContainerColor = PanelDark,
+                        focusedBorderColor = ArcCyan,
+                        unfocusedBorderColor = BorderCyan,
+                        focusedTextColor = TextHi,
+                        unfocusedTextColor = TextHi
+                    )
+                )
+                Button(
+                    onClick = { onSaveKey(keyDraft) },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = ArcCyan, contentColor = SpaceBg)
+                ) {
+                    Text("API Key सेव करें (Local Only)", fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = CardSlate),
+            border = BorderStroke(1.dp, BorderCyan)
+        ) {
+            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Text("हिंदी वॉइस (hi-IN)", color = TextHi, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        Text("बंद करने पर English (en-IN) उपयोग होगी", color = TextMid, fontSize = 10.sp)
+                    }
+                    Switch(
+                        checked = state.isHindiVoice,
+                        onCheckedChange = onSetHindi,
+                        colors = SwitchDefaults.colors(checkedThumbColor = SpaceBg, checkedTrackColor = ArcCyan)
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Text("बोलकर जवाब दें (TTS)", color = TextHi, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        Text("Jarvis हर आदेश का जवाब आवाज़ में देगा", color = TextMid, fontSize = 10.sp)
+                    }
+                    Switch(
+                        checked = state.isTtsEnabled,
+                        onCheckedChange = onSetTts,
+                        colors = SwitchDefaults.colors(checkedThumbColor = SpaceBg, checkedTrackColor = OkEmerald)
+                    )
+                }
+                OutlinedButton(
+                    onClick = onClearHistory,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(1.dp, AlertRose.copy(alpha = 0.6f))
+                ) {
+                    Icon(Icons.Rounded.Delete, contentDescription = null, tint = AlertRose, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("चैट और एक्शन लॉग साफ़ करें", color = AlertRose, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun SafetyTab(state: JarvisUiState) {
+    val fmt = remember { SimpleDateFormat("hh:mm:ss a", Locale("en", "IN")) }
+
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(18.dp),
+            colors = CardDefaults.cardColors(containerColor = OkEmerald.copy(alpha = 0.09f)),
+            border = BorderStroke(1.dp, OkEmerald.copy(alpha = 0.55f))
+        ) {
+            Row(
+                modifier = Modifier.padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Icon(Icons.Rounded.Shield, contentDescription = null, tint = OkEmerald, modifier = Modifier.size(28.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("सक्रिय सुरक्षा लॉक (Anti-Misclick Guard)", color = OkEmerald, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Text(
+                        text = "UPI / बैंक ऐप्स (GPay, PhonePe, Paytm, BHIM, ICICI, HDFC, SBI, Axis), ImranCoinWallet, और किसी भी पासवर्ड/PIN/OTP फ़ील्ड में ऑटो-क्लिक या टाइप हमेशा ब्लॉक रहेगा।",
+                        color = TextHi,
+                        fontSize = 11.sp
+                    )
+                }
+            }
+        }
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = CardSlate),
+            border = BorderStroke(1.dp, BorderCyan)
+        ) {
+            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("प्रोटेक्टेड ऐप्स (${JarvisSafetyGuard.PROTECTED_PACKAGES.size})", color = ArcCyan, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    text = JarvisSafetyGuard.PROTECTED_PACKAGES.joinToString("\n• ", prefix = "• "),
+                    color = TextMid,
+                    fontSize = 10.sp,
+                    fontFamily = FontFamily.Monospace
+                )
+            }
+        }
+
+        Text("लाइव एक्शन लॉग (${state.actionLogs.size})", color = ArcCyan, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        if (state.actionLogs.isEmpty()) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+                colors = CardDefaults.cardColors(containerColor = CardSlate),
+                border = BorderStroke(1.dp, BorderCyan)
+            ) {
+                Text("अभी कोई एक्शन नहीं चला है।", color = TextMid, fontSize = 11.sp, modifier = Modifier.padding(14.dp))
+            }
+        } else {
+            state.actionLogs.forEach { log ->
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    color = CardSlate,
+                    border = BorderStroke(1.dp, if (log.success) OkEmerald.copy(alpha = 0.4f) else AlertRose.copy(alpha = 0.4f))
+                ) {
+                    Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(
+                                text = (if (log.success) "✓ " else "✕ ") + log.actionLabel,
+                                color = if (log.success) OkEmerald else AlertRose,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(fmt.format(Date(log.timestampMs)), color = TextMid, fontSize = 9.sp, fontFamily = FontFamily.Monospace)
+                        }
+                        Text(log.detail, color = TextHi, fontSize = 11.sp)
+                    }
+                }
+            }
+        }
+    }
+}
