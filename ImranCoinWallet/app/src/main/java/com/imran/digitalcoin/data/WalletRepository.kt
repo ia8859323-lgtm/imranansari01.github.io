@@ -52,7 +52,7 @@ class WalletRepository {
         mobile: String,
         username: String,
         password: String
-    ): Result<UserProfile> {
+    ): Result<Pair<UserProfile, String?>> {
         return runCatching {
             val cleanName = name.trim()
             val cleanEmail = FormatUtils.cleanEmail(email)
@@ -76,20 +76,25 @@ class WalletRepository {
                 isBlocked = false,
                 createdAt = System.currentTimeMillis()
             )
+            // Omit "isBlocked" on initial write so creation succeeds on BOTH old and new database.rules.json
             val data = mapOf(
                 "name" to profile.name,
                 "email" to profile.email,
                 "mobile" to profile.mobile,
                 "username" to profile.username,
                 "balance" to profile.balance,
-                "isBlocked" to false,
                 "createdAt" to ServerValue.TIMESTAMP
             )
-            runCatching {
+            var dbWarning: String? = null
+            val writeRes = runCatching {
                 rtdb.child("users").child(user.uid).setValue(data).await()
-                syncDirectoryEntry(profile)
             }
-            profile
+            if (writeRes.isFailure) {
+                dbWarning = writeRes.exceptionOrNull()?.message ?: "Could not save user profile to Realtime Database"
+            } else {
+                runCatching { syncDirectoryEntry(profile) }
+            }
+            profile to dbWarning
         }
     }
 
@@ -126,7 +131,7 @@ class WalletRepository {
                     runCatching { syncDirectoryEntry(synced) }
                     synced
                 } else {
-                    // User was added directly in Firebase Console Authentication without an RTDB node yet.
+                    // User was added directly in Firebase Console Authentication OR /users was deleted from RTDB.
                     val created = UserProfile(
                         uid = user.uid,
                         name = fallbackName,
@@ -144,14 +149,14 @@ class WalletRepository {
                                 "mobile" to "",
                                 "username" to created.username,
                                 "balance" to created.balance,
-                                "isBlocked" to false,
                                 "createdAt" to ServerValue.TIMESTAMP
                             )
                         ).await()
-                        syncDirectoryEntry(created)
                     }
                     if (writeRes.isFailure) {
                         dbWarning = writeRes.exceptionOrNull()?.message
+                    } else {
+                        runCatching { syncDirectoryEntry(created) }
                     }
                     created
                 }
@@ -204,22 +209,63 @@ class WalletRepository {
                     isBlocked = false,
                     createdAt = System.currentTimeMillis()
                 )
-                runCatching {
-                    userRef.setValue(
-                        mapOf(
-                            "name" to created.name,
-                            "email" to created.email,
-                            "mobile" to "",
-                            "username" to created.username,
-                            "balance" to created.balance,
-                            "isBlocked" to false,
-                            "createdAt" to ServerValue.TIMESTAMP
-                        )
-                    ).await()
-                    syncDirectoryEntry(created)
-                }
+                userRef.setValue(
+                    mapOf(
+                        "name" to created.name,
+                        "email" to created.email,
+                        "mobile" to "",
+                        "username" to created.username,
+                        "balance" to created.balance,
+                        "createdAt" to ServerValue.TIMESTAMP
+                    )
+                ).await()
+                runCatching { syncDirectoryEntry(created) }
                 created
             }
+        }
+    }
+
+    /**
+     * Auto-creates /users/{uid} in Realtime Database if missing (e.g., deleted in Firebase Console
+     * or failed earlier during signup). Omits isBlocked for compatibility with old and new rules.
+     */
+    suspend fun ensureUserProfileInRtdb(uid: String, hintProfile: UserProfile?): Result<UserProfile> {
+        return runCatching {
+            val user = auth.currentUser
+            val freshEmail = FormatUtils.cleanEmail(
+                user?.email?.takeIf { it.isNotBlank() } ?: hintProfile?.email.orEmpty()
+            )
+            if (freshEmail.isBlank()) error("MISSING_EMAIL")
+            val name = (hintProfile?.name?.takeIf { it.isNotBlank() }
+                ?: user?.displayName?.takeIf { it.isNotBlank() }
+                ?: freshEmail.substringBefore("@")).ifBlank { "Wallet User" }
+            val username = hintProfile?.username?.takeIf { it.isNotBlank() }
+                ?: "${freshEmail.substringBefore("@")}@digicoin"
+            val mobile = hintProfile?.mobile.orEmpty()
+
+            val userRef = rtdb.child("users").child(uid)
+            val created = UserProfile(
+                uid = uid,
+                name = name,
+                email = freshEmail,
+                mobile = mobile,
+                username = username,
+                balance = PaymentConfig.INITIAL_SIGNUP_BALANCE,
+                isBlocked = false,
+                createdAt = System.currentTimeMillis()
+            )
+            userRef.setValue(
+                mapOf(
+                    "name" to created.name,
+                    "email" to created.email,
+                    "mobile" to created.mobile,
+                    "username" to created.username,
+                    "balance" to created.balance,
+                    "createdAt" to ServerValue.TIMESTAMP
+                )
+            ).await()
+            runCatching { syncDirectoryEntry(created) }
+            created
         }
     }
 
@@ -268,6 +314,9 @@ class WalletRepository {
                         parsed
                     }
                     trySend(merged)
+                } else {
+                    // Emit null so ViewModel immediately recreates /users/{uid} if deleted in Console
+                    trySend(null)
                 }
             }
 

@@ -1,11 +1,17 @@
-# Imran Digital Coin Wallet v2.0 (Android App)
+# Imran Digital Coin Wallet v2.1 (Android App)
 
 यह Android (Kotlin + Jetpack Compose + Material 3) प्रोजेक्ट Firebase प्रोजेक्ट (`cardpay-50c00`) और असली UPI पेमेंट ID **`ia8859323@okaxis`** के साथ जुड़ा हुआ है, और **Imran Coin Admin `v2.0.0`** के साथ पूरी तरह कंपैटिबल है।
 
 ## सीधा APK डाउनलोड
-- [ImranCoinWallet-v2.0.apk डाउनलोड करें](https://github.com/ia8859323-lgtm/imranansari01.github.io/raw/main/ImranCoinWallet/ImranCoinWallet-v2.0.apk)
-- `applicationId`: `com.imran.digitalcoin` (`versionName: 2.0.0`, `versionCode: 2`)
+- [ImranCoinWallet-v2.1.apk डाउनलोड करें](https://github.com/ia8859323-lgtm/imranansari01.github.io/raw/main/ImranCoinWallet/ImranCoinWallet-v2.1.apk)
+- `applicationId`: `com.imran.digitalcoin` (`versionName: 2.1.0`, `versionCode: 3`)
 - `minSdk 24` (Android 7.0+) | `targetSdk 35` (Android 15)
+
+## `v2.1.0` में क्या फिक्स हुआ
+- **Firebase Console में डिलीट किए गए `/users` नोड का ऑटो-रीक्रिएशन (Auto-Heal):**
+  - पहले साइनअप पर `isBlocked: false` लिखने से पुराने `database.rules.json` पर `PERMISSION_DENIED` हो रहा था और वह साइलेंटली इग्नोर हो रहा था — इसलिए यूज़र Auth में तो बन रहा था पर Realtime Database और Admin Panel में नहीं दिख रहा था।
+  - अब प्रारंभिक प्रोफ़ाइल निर्माण पुराने और नए दोनों `database.rules.json` पर काम करता है, और किसी भी एरर को साफ़ चेतावनी (`dbWarning`) के रूप में दिखाता है।
+  - यदि आप Firebase Console से `/users` डिलीट भी कर दें, तो यूज़र ऐप खोलते/लॉगिन करते ही `/users/{uid}` अपने-आप दोबारा बन जाएगा और **Admin Panel में तुरंत दिखने लगेगा**।
 
 ## `v2.0.0` में क्या ठीक हुआ
 1. **लॉगिन स्क्रीन और ईमेल वैलिडेशन फिक्स:**

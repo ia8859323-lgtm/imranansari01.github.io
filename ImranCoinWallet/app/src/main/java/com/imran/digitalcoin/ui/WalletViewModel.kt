@@ -74,6 +74,8 @@ class WalletViewModel(application: Application) : AndroidViewModel(application) 
     private var adminReqStreamJob: Job? = null
     private var lookupJob: Job? = null
     private var hasReceivedUserSnapshot = false
+    private var autoCreateAttemptedForUid: String? = null
+    private var isAutoCreatingProfile = false
 
     val strings: WalletStrings get() = stringsFor(_state.value.language)
 
@@ -302,12 +304,13 @@ class WalletViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch {
             _state.update { it.copy(isLoading = true, authError = null, authNotice = null) }
             val result = repo.registerWithFirebase(name, email, mobile, username, password)
-            result.onSuccess { profile ->
+            result.onSuccess { (profile, warning) ->
                 if (FormatUtils.isValidPin(optionalPin)) {
                     prefs.setPin(optionalPin)
                 }
                 prefs.setLastEmail(profile.email)
                 hasReceivedUserSnapshot = false
+                autoCreateAttemptedForUid = null
                 val admin = profile.email.equals(PaymentConfig.ADMIN_EMAIL, ignoreCase = true)
                 _state.update {
                     it.copy(
@@ -318,7 +321,7 @@ class WalletViewModel(application: Application) : AndroidViewModel(application) 
                         currentUser = profile,
                         isAdmin = admin,
                         lastEmail = profile.email,
-                        dbWarning = null,
+                        dbWarning = warning?.let { w -> formatFirebaseError(w) },
                         authError = null
                     )
                 }
@@ -337,6 +340,7 @@ class WalletViewModel(application: Application) : AndroidViewModel(application) 
             result.onSuccess { (profile, warning) ->
                 prefs.setLastEmail(profile.email)
                 hasReceivedUserSnapshot = false
+                autoCreateAttemptedForUid = null
                 val admin = profile.email.equals(PaymentConfig.ADMIN_EMAIL, ignoreCase = true) ||
                     repo.currentAuthEmail().equals(PaymentConfig.ADMIN_EMAIL, ignoreCase = true)
                 _state.update {
@@ -365,6 +369,8 @@ class WalletViewModel(application: Application) : AndroidViewModel(application) 
         myReqStreamJob?.cancel()
         adminReqStreamJob?.cancel()
         hasReceivedUserSnapshot = false
+        autoCreateAttemptedForUid = null
+        isAutoCreatingProfile = false
         repo.signOut()
         val keepEmail = prefs.getLastEmail()
         _state.update {
@@ -394,6 +400,7 @@ class WalletViewModel(application: Application) : AndroidViewModel(application) 
         userStreamJob = viewModelScope.launch {
             repo.observeFirebaseUser(uid, onError = reportDbError).collect { profile ->
                 if (profile != null) {
+                    autoCreateAttemptedForUid = null
                     val prev = _state.value.currentUser
                     val admin = profile.email.equals(PaymentConfig.ADMIN_EMAIL, ignoreCase = true) ||
                         repo.currentAuthEmail().equals(PaymentConfig.ADMIN_EMAIL, ignoreCase = true)
@@ -428,6 +435,28 @@ class WalletViewModel(application: Application) : AndroidViewModel(application) 
                     if (admin && !wasAdmin) {
                         attachAdminListener()
                     }
+                } else if (!isAutoCreatingProfile && autoCreateAttemptedForUid != uid) {
+                    // /users/{uid} node is missing (e.g., deleted in Firebase Console or signup write failed) -> auto-recreate it
+                    isAutoCreatingProfile = true
+                    autoCreateAttemptedForUid = uid
+                    val res = repo.ensureUserProfileInRtdb(uid, _state.value.currentUser)
+                    res.onSuccess { created ->
+                        _state.update {
+                            it.copy(
+                                currentUser = created,
+                                dbWarning = null,
+                                statusMessage = if (it.language == AppLanguage.HINDI) {
+                                    "✓ आपका खाता Firebase और Admin पैनल में सिंक हो गया!"
+                                } else {
+                                    "✓ Account synced to Firebase & Admin panel!"
+                                },
+                                isError = false
+                            )
+                        }
+                    }.onFailure { err ->
+                        _state.update { it.copy(dbWarning = formatFirebaseError(err.message)) }
+                    }
+                    isAutoCreatingProfile = false
                 }
             }
         }
