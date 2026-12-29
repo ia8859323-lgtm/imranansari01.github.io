@@ -171,7 +171,7 @@ private fun JarvisApp(viewModel: JarvisViewModel) {
             context,
             Intent(context, JarvisOverlayService::class.java).apply { action = JarvisOverlayService.ACTION_START }
         )
-        viewModel.showToast("✓ फ़्लोटिंग Jarvis बबल चालू हो गया!")
+        viewModel.showToast("✓ फ़्लोटिंग Jarvis Mini-HUD + पॉइंटर ऐरो चालू!")
     }
 
     Scaffold(
@@ -201,7 +201,7 @@ private fun JarvisApp(viewModel: JarvisViewModel) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text("IMRAN JARVIS AI", color = TextHi, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
                             Text(
-                                text = "v${BuildConfig.VERSION_NAME} • ${if (isA11yOn) "Screen Operator ON" else "Basic Control"}",
+                                text = "v${BuildConfig.VERSION_NAME} • ${if (isA11yOn) "Screen Vision ON" else "Basic Control"}",
                                 color = if (isA11yOn) OkEmerald else ArcBlue,
                                 fontSize = 10.sp
                             )
@@ -211,7 +211,7 @@ private fun JarvisApp(viewModel: JarvisViewModel) {
                             color = (if (state.geminiApiKey.isNotBlank()) OkEmerald else ArcCyan).copy(alpha = 0.14f)
                         ) {
                             Text(
-                                text = if (state.geminiApiKey.isNotBlank()) "GEMINI" else "OFFLINE",
+                                text = if (state.geminiApiKey.isNotBlank()) state.selectedModel.shortBadge else "OFFLINE",
                                 color = if (state.geminiApiKey.isNotBlank()) OkEmerald else ArcCyan,
                                 fontSize = 9.sp,
                                 fontWeight = FontWeight.ExtraBold,
@@ -265,12 +265,17 @@ private fun JarvisApp(viewModel: JarvisViewModel) {
                     JarvisTab.ASSISTANT -> AssistantTab(
                         state = state,
                         onMicToggle = { toggleMic() },
-                        onSendText = { viewModel.submitCommand(it) }
+                        onSendText = { viewModel.submitCommand(it) },
+                        onCancelTask = { viewModel.cancelActiveTask() },
+                        onConfirmDecision = { viewModel.respondConfirmation(it) }
                     )
                     JarvisTab.CONTROL -> ControlTab(
+                        state = state,
                         isAccessibilityOn = isA11yOn,
                         isOverlayRunning = isOverlayOn,
                         onToggleOverlay = { toggleOverlay(it) },
+                        onToggleVision = { viewModel.setVisionEnabled(it) },
+                        onTogglePointerArrow = { viewModel.setPointerArrowEnabled(it) },
                         onOpenAccessibility = {
                             context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                         },
@@ -279,11 +284,15 @@ private fun JarvisApp(viewModel: JarvisViewModel) {
                     JarvisTab.BRAIN -> BrainTab(
                         state = state,
                         onSaveKey = { viewModel.saveGeminiKey(it) },
+                        onSelectModel = { viewModel.setSelectedModel(it) },
                         onSetHindi = { viewModel.setHindiVoice(it) },
                         onSetTts = { viewModel.setTtsEnabled(it) },
                         onClearHistory = { viewModel.clearHistory() }
                     )
-                    JarvisTab.SAFETY -> SafetyTab(state = state)
+                    JarvisTab.SAFETY -> SafetyTab(
+                        state = state,
+                        onToggleConfirmBeforePost = { viewModel.setConfirmBeforePost(it) }
+                    )
                 }
             }
         }

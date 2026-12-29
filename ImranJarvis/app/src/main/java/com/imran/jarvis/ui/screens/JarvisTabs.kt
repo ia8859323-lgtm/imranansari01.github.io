@@ -8,7 +8,6 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -36,12 +35,15 @@ import androidx.compose.material.icons.rounded.FlashlightOn
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.NearMe
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Psychology
+import androidx.compose.material.icons.rounded.RemoveRedEye
 import androidx.compose.material.icons.rounded.Screenshot
 import androidx.compose.material.icons.rounded.Send
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.material.icons.rounded.ThumbUp
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.VolumeUp
@@ -52,6 +54,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -77,6 +80,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.imran.jarvis.core.GeminiModel
 import com.imran.jarvis.core.GlobalNavAction
 import com.imran.jarvis.core.JarvisAction
 import com.imran.jarvis.core.JarvisSafetyGuard
@@ -102,7 +106,9 @@ import java.util.Locale
 fun AssistantTab(
     state: JarvisUiState,
     onMicToggle: () -> Unit,
-    onSendText: (String) -> Unit
+    onSendText: (String) -> Unit,
+    onCancelTask: () -> Unit,
+    onConfirmDecision: (Boolean) -> Unit
 ) {
     var input by remember { mutableStateOf("") }
 
@@ -123,9 +129,9 @@ fun AssistantTab(
             ) {
                 ArcReactorOrb(state = state.orbState, onClick = onMicToggle)
                 val statusLabel = when (state.orbState) {
-                    OrbState.IDLE -> "बोलने के लिए ऑर्ब दबाएँ"
+                    OrbState.IDLE -> if (state.isAgentRunning) state.statusText else "बोलने के लिए ऑर्ब दबाएँ"
                     OrbState.LISTENING -> "सुन रहा हूँ..."
-                    OrbState.THINKING -> "सोच रहा हूँ..."
+                    OrbState.THINKING -> state.statusText.ifBlank { "सोच रहा हूँ..." }
                     OrbState.SPEAKING -> "बोल रहा हूँ..."
                 }
                 Text(
@@ -134,6 +140,23 @@ fun AssistantTab(
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold
                 )
+                if (state.isAgentRunning && state.currentStep > 0) {
+                    LinearProgressIndicator(
+                        progress = { (state.currentStep.toFloat() / state.maxSteps.coerceAtLeast(1)).coerceIn(0f, 1f) },
+                        modifier = Modifier.fillMaxWidth(0.75f).height(5.dp).clip(RoundedCornerShape(4.dp)),
+                        color = ArcCyan,
+                        trackColor = PanelDark
+                    )
+                    OutlinedButton(
+                        onClick = onCancelTask,
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, AlertRose)
+                    ) {
+                        Icon(Icons.Rounded.Stop, contentDescription = null, tint = AlertRose, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("टास्क रोकें", color = AlertRose, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
                 if (state.partialTranscript.isNotBlank()) {
                     Text(
                         text = "\"${state.partialTranscript}\"",
@@ -141,15 +164,49 @@ fun AssistantTab(
                         fontSize = 12.sp
                     )
                 }
-                Text(
-                    text = if (state.geminiApiKey.isNotBlank()) "🧠 Gemini AI + Offline Control" else "⚡ Offline Full Mobile Control",
-                    color = TextMid,
-                    fontSize = 10.sp
-                )
+                val modeLine = if (state.geminiApiKey.isNotBlank()) {
+                    "🧠 ${state.selectedModel.displayName} • ${if (state.isVisionEnabled) "Vision ON" else "UI Tree"} • ${if (state.isPointerArrowEnabled) "Arrow ON" else "Arrow OFF"}"
+                } else {
+                    "⚡ Offline Mode (API Key जोड़कर AI Vision चलाएँ)"
+                }
+                Text(text = modeLine, color = TextMid, fontSize = 10.sp)
             }
         }
 
-        // Quick Voice Command Chips
+        // Inline Confirmation Gate Card for Post / Comment Submit / Send / Delete
+        state.pendingConfirm?.let { confirm ->
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = WarnAmber.copy(alpha = 0.14f)),
+                border = BorderStroke(1.5.dp, WarnAmber)
+            ) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("⚠️ पुष्टि ज़रूरी (Safety Confirm)", color = WarnAmber, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
+                    Text(confirm.prompt, color = TextHi, fontSize = 12.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            onClick = { onConfirmDecision(true) },
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(10.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = OkEmerald, contentColor = SpaceBg)
+                        ) {
+                            Text("✓ हाँ, पूरा करें", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        }
+                        OutlinedButton(
+                            onClick = { onConfirmDecision(false) },
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(10.dp),
+                            border = BorderStroke(1.dp, AlertRose)
+                        ) {
+                            Text("✕ रोकें", color = AlertRose, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        }
+                    }
+                }
+            }
+        }
+
+        // Quick Voice & YouTube Command Chips
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -157,13 +214,14 @@ fun AssistantTab(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             listOf(
+                "लाइक करो",
+                "नीचे स्क्रॉल करो",
+                "कमेंट खोलो",
+                "सब्सक्राइब करो",
+                "YouTube खोलो",
                 "टॉर्च चालू करो",
                 "बैटरी बताओ",
-                "YouTube खोलो",
-                "नीचे स्क्रॉल करो",
-                "नोटिफिकेशन खोलो",
-                "स्क्रीनशॉट लो",
-                "समय क्या हुआ"
+                "स्क्रीन पढ़ो"
             ).forEach { cmd ->
                 Surface(
                     modifier = Modifier
@@ -193,7 +251,7 @@ fun AssistantTab(
             OutlinedTextField(
                 value = input,
                 onValueChange = { input = it },
-                placeholder = { Text("आदेश लिखें (हिंदी / English)...", color = TextMid, fontSize = 12.sp) },
+                placeholder = { Text("आदेश लिखें (उदा: लाइक करो और कमेंट लिखो)...", color = TextMid, fontSize = 12.sp) },
                 singleLine = true,
                 modifier = Modifier.weight(1f),
                 shape = RoundedCornerShape(14.dp),
@@ -226,7 +284,7 @@ fun AssistantTab(
 
         // Chat Transcript
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            state.messages.takeLast(20).reversed().forEach { msg ->
+            state.messages.takeLast(24).reversed().forEach { msg ->
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(14.dp),
@@ -318,9 +376,12 @@ private fun ArcReactorOrb(state: OrbState, onClick: () -> Unit) {
 
 @Composable
 fun ControlTab(
+    state: JarvisUiState,
     isAccessibilityOn: Boolean,
     isOverlayRunning: Boolean,
     onToggleOverlay: (Boolean) -> Unit,
+    onToggleVision: (Boolean) -> Unit,
+    onTogglePointerArrow: (Boolean) -> Unit,
     onOpenAccessibility: () -> Unit,
     onDirectAction: (JarvisAction, String) -> Unit
 ) {
@@ -359,7 +420,7 @@ fun ControlTab(
                     )
                 }
                 Text(
-                    text = "स्क्रॉल, ऑटो-टैप, बैक, होम, स्क्रीनशॉट, लॉक और स्क्रीन पढ़ने के लिए Accessibility चालू करें। (Banking/UPI/Password पर सुरक्षा लॉक रहता है।)",
+                    text = "YouTube/ऐप्स स्क्रॉल, लाइक, कमेंट, ऑटो-टैप और लाइव स्क्रीन-विज़न के लिए Accessibility चालू करें। (Banking/UPI/Password पर सुरक्षा लॉक हमेशा चालू रहता है।)",
                     color = TextMid,
                     fontSize = 11.sp
                 )
@@ -381,32 +442,72 @@ fun ControlTab(
             }
         }
 
-        // Floating Bubble Toggle
+        // Floating Mini-HUD + Pointer Arrow + Screen Vision Controls
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(16.dp),
             colors = CardDefaults.cardColors(containerColor = CardSlate),
             border = BorderStroke(1.dp, BorderCyan)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(14.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("फ़्लोटिंग Jarvis बबल (Overlay)", color = TextHi, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                    Text("किसी भी ऐप के ऊपर 1-टैप में Jarvis बुलाएँ", color = TextMid, fontSize = 11.sp)
+            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("फ़्लोटिंग Jarvis Mini-HUD", color = TextHi, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        Text("YouTube या किसी भी ऐप के बाहर से ही बोलें/चलाएँ", color = TextMid, fontSize = 10.sp)
+                    }
+                    Switch(
+                        checked = isOverlayRunning,
+                        onCheckedChange = onToggleOverlay,
+                        colors = SwitchDefaults.colors(checkedThumbColor = SpaceBg, checkedTrackColor = ArcCyan)
+                    )
                 }
-                Switch(
-                    checked = isOverlayRunning,
-                    onCheckedChange = onToggleOverlay,
-                    colors = SwitchDefaults.colors(checkedThumbColor = SpaceBg, checkedTrackColor = ArcCyan)
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.NearMe, contentDescription = null, tint = ArcCyan, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Column {
+                            Text("एनिमेटेड पॉइंटर ऐरो", color = TextHi, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                            Text("टैप/स्क्रॉल से पहले चमकता सायन ऐरो दिखेगा", color = TextMid, fontSize = 10.sp)
+                        }
+                    }
+                    Switch(
+                        checked = state.isPointerArrowEnabled,
+                        onCheckedChange = onTogglePointerArrow,
+                        colors = SwitchDefaults.colors(checkedThumbColor = SpaceBg, checkedTrackColor = ArcCyan)
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.RemoveRedEye, contentDescription = null, tint = OkEmerald, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Column {
+                            Text("लाइव स्क्रीन-विज़न (Android 11+)", color = TextHi, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                            Text("Gemini को स्क्रीन दिखाकर सटीक आइकन टैप कराएँ", color = TextMid, fontSize = 10.sp)
+                        }
+                    }
+                    Switch(
+                        checked = state.isVisionEnabled,
+                        onCheckedChange = onToggleVision,
+                        colors = SwitchDefaults.colors(checkedThumbColor = SpaceBg, checkedTrackColor = OkEmerald)
+                    )
+                }
             }
         }
 
         // Hardware Quick Control Grid
-        Text("त्वरित फ़ोन कंट्रोल", color = ArcCyan, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        Text("त्वरित फ़ोन और सोशल कंट्रोल", color = ArcCyan, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             QuickTile(
                 label = if (torchOn) "टॉर्च बंद" else "टॉर्च चालू",
@@ -442,20 +543,26 @@ fun ControlTab(
             QuickTile("ऊपर स्क्रॉल", Icons.Rounded.ArrowUpward, ArcBlue, Modifier.weight(1f)) {
                 onDirectAction(JarvisAction.Scroll("up"), "SCROLL")
             }
-            QuickTile("बैटरी / RAM", Icons.Rounded.BatteryChargingFull, OkEmerald, Modifier.weight(1f)) {
-                onDirectAction(JarvisAction.DeviceStatus, "STATUS")
+            QuickTile("लाइक टैप", Icons.Rounded.ThumbUp, OkEmerald, Modifier.weight(1f)) {
+                onDirectAction(JarvisAction.TapText("Like"), "LIKE")
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            QuickTile("बैटरी / RAM", Icons.Rounded.BatteryChargingFull, OkEmerald, Modifier.weight(1f)) {
+                onDirectAction(JarvisAction.DeviceStatus, "STATUS")
+            }
             QuickTile("होम", Icons.Rounded.Home, TextHi, Modifier.weight(1f)) {
                 onDirectAction(JarvisAction.GlobalNav(GlobalNavAction.HOME), "NAV")
             }
             QuickTile("Wi-Fi", Icons.Rounded.CheckCircle, ArcCyan, Modifier.weight(1f)) {
                 onDirectAction(JarvisAction.OpenSetting(SettingTarget.WIFI), "SETTING")
             }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             QuickTile("120Hz डिस्प्ले", Icons.Rounded.Warning, WarnAmber, Modifier.weight(1f)) {
                 onDirectAction(JarvisAction.OpenSetting(SettingTarget.DISPLAY), "SETTING")
             }
+            Spacer(modifier = Modifier.weight(2f))
         }
     }
 }
@@ -493,6 +600,7 @@ private fun QuickTile(
 fun BrainTab(
     state: JarvisUiState,
     onSaveKey: (String) -> Unit,
+    onSelectModel: (GeminiModel) -> Unit,
     onSetHindi: (Boolean) -> Unit,
     onSetTts: (Boolean) -> Unit,
     onClearHistory: () -> Unit
@@ -508,13 +616,29 @@ fun BrainTab(
             border = BorderStroke(1.dp, ArcCyan.copy(alpha = 0.45f))
         ) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.Psychology, contentDescription = null, tint = ArcCyan, modifier = Modifier.size(22.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Gemini AI Brain (वैकल्पिक)", color = TextHi, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.Psychology, contentDescription = null, tint = ArcCyan, modifier = Modifier.size(22.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Latest Gemini Brain", color = TextHi, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Surface(shape = RoundedCornerShape(6.dp), color = OkEmerald.copy(alpha = 0.16f)) {
+                        Text(
+                            text = "v1/interactions",
+                            color = OkEmerald,
+                            fontSize = 9.sp,
+                            fontFamily = FontFamily.Monospace,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
+                        )
+                    }
                 }
                 Text(
-                    text = "Offline मोड में सारे फ़ोन कंट्रोल तुरंत चलते हैं। यदि आप स्मार्ट बातचीत और मल्टी-स्टेप टास्क चाहते हैं, तो अपनी निजी Gemini API Key (aistudio.google.com से) यहाँ सुरक्षित रूप से सेव करें। Key केवल आपके फ़ोन में रहेगी।",
+                    text = "अब पुराना 2.5 हटाकर लेटेस्ट Gemini Interactions API (`gemini-helium` डिफ़ॉल्ट) लगाया गया है। अपनी निजी API Key (aistudio.google.com से) यहाँ सेव करें — Key केवल आपके फ़ोन में रहेगी।",
                     color = TextMid,
                     fontSize = 11.sp
                 )
@@ -551,6 +675,48 @@ fun BrainTab(
                     colors = ButtonDefaults.buttonColors(containerColor = ArcCyan, contentColor = SpaceBg)
                 ) {
                     Text("API Key सेव करें (Local Only)", fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+
+        // Model Selector Card
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = CardSlate),
+            border = BorderStroke(1.dp, BorderCyan)
+        ) {
+            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Gemini मॉडल चुनें", color = ArcCyan, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                GeminiModel.entries.forEach { model ->
+                    val selected = model == state.selectedModel
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable { onSelectModel(model) },
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (selected) ArcCyan.copy(alpha = 0.14f) else PanelDark,
+                        border = BorderStroke(1.dp, if (selected) ArcCyan else BorderCyan)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(11.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(model.displayName, color = if (selected) ArcCyan else TextHi, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                Text(model.subtitle, color = TextMid, fontSize = 10.sp)
+                            }
+                            Text(
+                                text = if (selected) "✓ ${model.shortBadge}" else model.shortBadge,
+                                color = if (selected) OkEmerald else TextMid,
+                                fontSize = 9.sp,
+                                fontFamily = FontFamily.Monospace,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -608,7 +774,10 @@ fun BrainTab(
 }
 
 @Composable
-fun SafetyTab(state: JarvisUiState) {
+fun SafetyTab(
+    state: JarvisUiState,
+    onToggleConfirmBeforePost: (Boolean) -> Unit
+) {
     val fmt = remember { SimpleDateFormat("hh:mm:ss a", Locale("en", "IN")) }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -625,13 +794,37 @@ fun SafetyTab(state: JarvisUiState) {
             ) {
                 Icon(Icons.Rounded.Shield, contentDescription = null, tint = OkEmerald, modifier = Modifier.size(28.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("सक्रिय सुरक्षा लॉक (Anti-Misclick Guard)", color = OkEmerald, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Text("सक्रिय सुरक्षा लॉक (Anti-Misclick + Vision Guard)", color = OkEmerald, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     Text(
-                        text = "UPI / बैंक ऐप्स (GPay, PhonePe, Paytm, BHIM, ICICI, HDFC, SBI, Axis), ImranCoinWallet, और किसी भी पासवर्ड/PIN/OTP फ़ील्ड में ऑटो-क्लिक या टाइप हमेशा ब्लॉक रहेगा।",
+                        text = "UPI / बैंक ऐप्स (GPay, PhonePe, Paytm, BHIM, ICICI, HDFC, SBI, Axis), ImranCoinWallet, और किसी भी पासवर्ड/PIN/OTP फ़ील्ड में ऑटो-क्लिक, टाइप और स्क्रीनशॉट-विज़न हमेशा ब्लॉक रहेगा।",
                         color = TextHi,
                         fontSize = 11.sp
                     )
                 }
+            }
+        }
+
+        // Confirm Before Public Post / Send Toggle
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = CardSlate),
+            border = BorderStroke(1.dp, WarnAmber.copy(alpha = 0.6f))
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(14.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Post / Send / Delete से पहले पूछें", color = TextHi, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Text("YouTube कमेंट पोस्ट, मैसेज भेजने या डिलीट करने से पहले HUD पर Confirm बटन दिखेगा", color = TextMid, fontSize = 10.sp)
+                }
+                Switch(
+                    checked = state.isConfirmBeforePost,
+                    onCheckedChange = onToggleConfirmBeforePost,
+                    colors = SwitchDefaults.colors(checkedThumbColor = SpaceBg, checkedTrackColor = WarnAmber)
+                )
             }
         }
 

@@ -6,6 +6,49 @@ enum class GlobalNavAction { HOME, BACK, RECENTS, NOTIFICATIONS, QUICK_SETTINGS,
 
 enum class SettingTarget { WIFI, BLUETOOTH, DISPLAY, SOUND, BATTERY, ACCESSIBILITY, OVERLAY, HOTSPOT, MAIN }
 
+enum class GeminiModel(
+    val modelId: String,
+    val shortBadge: String,
+    val displayName: String,
+    val subtitle: String,
+    val thinkingLevel: String
+) {
+    HELIUM(
+        modelId = "gemini-helium",
+        shortBadge = "HELIUM",
+        displayName = "Gemini Helium",
+        subtitle = "डिफ़ॉल्ट • तेज़, स्मार्ट और एजेंटिक कंट्रोल",
+        thinkingLevel = "low"
+    ),
+    NEON(
+        modelId = "gemini-4-neon",
+        shortBadge = "NEON",
+        displayName = "Gemini 4 Neon",
+        subtitle = "फ़्रंटियर इंटेलिजेंस • जटिल मल्टी-स्टेप टास्क",
+        thinkingLevel = "low"
+    ),
+    FLASH_LITE(
+        modelId = "gemini-3.5-flash-lite",
+        shortBadge = "LITE",
+        displayName = "Gemini 3.5 Flash-Lite",
+        subtitle = "सबसे तेज़ • कम टोकन / हल्के कमांड",
+        thinkingLevel = "minimal"
+    ),
+    CARBON(
+        modelId = "gemini-4-carbon",
+        shortBadge = "CARBON",
+        displayName = "Gemini 4 Carbon",
+        subtitle = "सबसे शक्तिशाली रीजनिंग • कठिन स्क्रीन टास्क",
+        thinkingLevel = "low"
+    );
+
+    companion object {
+        fun fromModelId(id: String?): GeminiModel {
+            return entries.firstOrNull { it.modelId.equals(id?.trim(), ignoreCase = true) } ?: HELIUM
+        }
+    }
+}
+
 sealed interface JarvisAction {
     data class OpenApp(val appQuery: String) : JarvisAction
     data class SetTorch(val enabled: Boolean) : JarvisAction
@@ -22,12 +65,78 @@ sealed interface JarvisAction {
     data object DeviceStatus : JarvisAction
     data object TimeAndDate : JarvisAction
     data class GlobalNav(val nav: GlobalNavAction) : JarvisAction
-    data class Scroll(val direction: String) : JarvisAction // "up", "down"
+    data class Scroll(val direction: String) : JarvisAction // "up", "down", "left", "right"
     data class TapText(val targetText: String) : JarvisAction
+    data class TapElement(val elementId: Int, val label: String = "") : JarvisAction
+    data class TapAt(val x: Float, val y: Float, val normalized: Boolean = false, val label: String = "") : JarvisAction
     data class TypeText(val text: String) : JarvisAction
+    data object PressEnter : JarvisAction
+    data class WaitMs(val durationMs: Long) : JarvisAction
     data object ReadScreen : JarvisAction
     data class SpeakOnly(val reply: String) : JarvisAction
+    data class Done(val reply: String) : JarvisAction
 }
+
+data class ScreenNode(
+    val id: Int,
+    val text: String,
+    val contentDesc: String,
+    val viewId: String,
+    val className: String,
+    val cx: Int,
+    val cy: Int,
+    val clickable: Boolean,
+    val editable: Boolean,
+    val scrollable: Boolean,
+    val checked: Boolean = false,
+    val focused: Boolean = false
+) {
+    fun bestLabel(): String = when {
+        text.isNotBlank() -> text
+        contentDesc.isNotBlank() -> contentDesc
+        viewId.isNotBlank() -> viewId
+        else -> className
+    }.take(48)
+}
+
+data class ScreenSnapshot(
+    val packageName: String,
+    val screenWidth: Int,
+    val screenHeight: Int,
+    val isProtected: Boolean,
+    val nodes: List<ScreenNode>
+) {
+    fun toCompactPrompt(maxNodes: Int = 75): String {
+        if (isProtected) return "[PROTECTED_BANKING_OR_PAYMENT_SCREEN: DO NOT INTERACT]"
+        if (nodes.isEmpty()) return "App: $packageName (${screenWidth}x${screenHeight})\nNo readable UI nodes (rely on screenshot if available)."
+        val sb = StringBuilder()
+        sb.append("App: $packageName | Screen: ${screenWidth}x${screenHeight} px\n")
+        nodes.take(maxNodes).forEach { n ->
+            val flags = buildList {
+                if (n.clickable) add("click")
+                if (n.editable) add("edit")
+                if (n.scrollable) add("scroll")
+                if (n.checked) add("checked")
+                if (n.focused) add("focus")
+            }.joinToString(",")
+            val labelPart = buildList {
+                if (n.text.isNotBlank()) add("\"${n.text.replace('\n', ' ').take(60)}\"")
+                if (n.contentDesc.isNotBlank() && !n.contentDesc.equals(n.text, ignoreCase = true)) {
+                    add("desc=\"${n.contentDesc.replace('\n', ' ').take(60)}\"")
+                }
+                if (n.viewId.isNotBlank()) add("id=${n.viewId.take(28)}")
+            }.joinToString(" ")
+            sb.append("[${n.id}] ${n.className} ($flags) @(${n.cx},${n.cy}) $labelPart\n")
+        }
+        return sb.toString().trim()
+    }
+}
+
+data class PendingConfirmation(
+    val prompt: String,
+    val actionSummary: String,
+    val id: String = java.util.UUID.randomUUID().toString()
+)
 
 data class ChatMessage(
     val id: String = java.util.UUID.randomUUID().toString(),
@@ -48,5 +157,9 @@ data class ActionLogEntry(
 data class BrainResult(
     val reply: String,
     val actions: List<JarvisAction> = emptyList(),
-    val fromGemini: Boolean = false
+    val fromGemini: Boolean = false,
+    val done: Boolean = true,
+    val needsConfirmation: Boolean = false,
+    val confirmPrompt: String = "",
+    val modelUsed: String = ""
 )

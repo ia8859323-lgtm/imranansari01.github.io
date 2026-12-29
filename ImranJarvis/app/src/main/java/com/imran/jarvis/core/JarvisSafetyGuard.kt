@@ -1,8 +1,8 @@
 package com.imran.jarvis.core
 
 /**
- * Strict security guardrails preventing automated tap/type inside sensitive payment, banking,
- * or password screens.
+ * Strict security guardrails preventing automated tap/type/screenshot inside sensitive payment,
+ * banking, or password screens, plus optional confirmation for public posts/sends/deletes.
  */
 object JarvisSafetyGuard {
 
@@ -26,6 +26,12 @@ object JarvisSafetyGuard {
         "netbanking", "pay now", "confirm payment", "transfer money"
     )
 
+    private val PUBLIC_SUBMIT_KEYWORDS = listOf(
+        "post comment", "submit", "publish", "delete", "remove permanently",
+        "unsubscribe", "send message", "comment button", "send", "post",
+        "पोस्ट", "भेजें", "डिलीट"
+    )
+
     fun isProtectedPackage(packageName: String?): Boolean {
         if (packageName.isNullOrBlank()) return false
         val low = packageName.lowercase()
@@ -42,9 +48,22 @@ object JarvisSafetyGuard {
         return PROTECTED_KEYWORDS.any { low.contains(it) }
     }
 
+    fun isPublicPostOrSubmitLabel(label: String?): Boolean {
+        if (label.isNullOrBlank()) return false
+        val low = label.trim().lowercase()
+        if (low == "like" || low == "comment" || low == "comments" || low == "share") return false
+        return PUBLIC_SUBMIT_KEYWORDS.any { kw ->
+            low == kw || low.startsWith("$kw ") || low.endsWith(" $kw") || low.contains("post ") || low.contains("send ")
+        }
+    }
+
+    fun canCaptureScreenshot(packageName: String?): Boolean {
+        return !isProtectedPackage(packageName)
+    }
+
     fun canAutomateNode(packageName: String?, isPasswordField: Boolean, targetText: String?): Pair<Boolean, String?> {
         if (isProtectedPackage(packageName)) {
-            return false to "सुरक्षा लॉक: बैंकिंग / UPI / वॉलेट ऐप में ऑटो-क्लिक या टाइप बंद है।"
+            return false to "सुरक्षा लॉक: बैंकिंग / UPI / वॉलेट ऐप में ऑटो-क्लिक, टाइप या स्क्रीन-विज़न बंद है।"
         }
         if (isPasswordField) {
             return false to "सुरक्षा लॉक: पासवर्ड फ़ील्ड में ऑटो-टाइप की अनुमति नहीं है।"

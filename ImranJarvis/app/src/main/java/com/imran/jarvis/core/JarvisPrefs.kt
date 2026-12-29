@@ -8,15 +8,31 @@ class JarvisPrefs(context: Context) {
     fun getGeminiApiKey(): String = prefs.getString(KEY_GEMINI, "").orEmpty()
     fun setGeminiApiKey(key: String) = prefs.edit().putString(KEY_GEMINI, key.trim()).apply()
 
+    fun getSelectedModel(): GeminiModel = GeminiModel.fromModelId(prefs.getString(KEY_MODEL, GeminiModel.HELIUM.modelId))
+    fun setSelectedModel(model: GeminiModel) = prefs.edit().putString(KEY_MODEL, model.modelId).apply()
+
     fun isHindiVoice(): Boolean = prefs.getBoolean(KEY_HINDI, true)
     fun setHindiVoice(enabled: Boolean) = prefs.edit().putBoolean(KEY_HINDI, enabled).apply()
 
     fun isTtsEnabled(): Boolean = prefs.getBoolean(KEY_TTS, true)
     fun setTtsEnabled(enabled: Boolean) = prefs.edit().putBoolean(KEY_TTS, enabled).apply()
 
+    fun isVisionEnabled(): Boolean = prefs.getBoolean(KEY_VISION, true)
+    fun setVisionEnabled(enabled: Boolean) = prefs.edit().putBoolean(KEY_VISION, enabled).apply()
+
+    fun isPointerArrowEnabled(): Boolean = prefs.getBoolean(KEY_POINTER, true)
+    fun setPointerArrowEnabled(enabled: Boolean) = prefs.edit().putBoolean(KEY_POINTER, enabled).apply()
+
+    fun isConfirmBeforePost(): Boolean = prefs.getBoolean(KEY_CONFIRM_POST, true)
+    fun setConfirmBeforePost(enabled: Boolean) = prefs.edit().putBoolean(KEY_CONFIRM_POST, enabled).apply()
+
     companion object {
         private const val KEY_GEMINI = "gemini_api_key_private"
+        private const val KEY_MODEL = "gemini_model_id_v2"
         private const val KEY_HINDI = "voice_hindi"
         private const val KEY_TTS = "tts_enabled"
+        private const val KEY_VISION = "screen_vision_enabled"
+        private const val KEY_POINTER = "pointer_arrow_enabled"
+        private const val KEY_CONFIRM_POST = "confirm_before_post"
     }
 }

@@ -51,9 +51,14 @@ class JarvisDeviceController(private val context: Context) {
                 is JarvisAction.GlobalNav -> execAccessibility { it.performNav(action.nav) }
                 is JarvisAction.Scroll -> execAccessibility { it.performScroll(action.direction) }
                 is JarvisAction.TapText -> execAccessibility { it.tapByText(action.targetText) }
+                is JarvisAction.TapElement -> execAccessibility { it.tapElement(action.elementId, action.label) }
+                is JarvisAction.TapAt -> execAccessibility { it.tapAt(action.x, action.y, action.normalized, action.label) }
                 is JarvisAction.TypeText -> execAccessibility { it.typeText(action.text) }
+                JarvisAction.PressEnter -> execAccessibility { it.pressEnterOnFocused() }
+                is JarvisAction.WaitMs -> ExecutionReport(true, "${action.durationMs}ms इंतज़ार किया")
                 JarvisAction.ReadScreen -> readScreenAloud()
                 is JarvisAction.SpeakOnly -> ExecutionReport(true, action.reply, action.reply)
+                is JarvisAction.Done -> ExecutionReport(true, action.reply, action.reply)
             }
         } catch (e: Exception) {
             ExecutionReport(false, e.message ?: "Action failed")

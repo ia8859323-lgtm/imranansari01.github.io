@@ -5,13 +5,31 @@ import java.util.Locale
 /**
  * Natural-language offline command router supporting Hindi, Hinglish, and English voice/text commands.
  * Pure Kotlin (no Android deps) for reliable JVM unit testing.
+ *
+ * Compound multi-step commands (e.g., "like this video and comment nice video") return null
+ * so the multi-step Gemini Helium agent handles them with live screen understanding.
  */
 object JarvisCommandRouter {
+
+    private val COMPOUND_MARKERS = listOf(
+        " and ", " then ", " after that ", " aur ", " phir ", " uske baad ",
+        " और ", " फिर ", " उसके बाद ", " लिखकर ", " करके "
+    )
+
+    fun isCompoundCommand(raw: String): Boolean {
+        val low = " ${raw.trim().lowercase(Locale.US)} "
+        return COMPOUND_MARKERS.any { low.contains(it) }
+    }
 
     fun parse(rawInput: String): BrainResult? {
         val raw = rawInput.trim()
         if (raw.isEmpty()) return null
         val low = raw.lowercase(Locale.US)
+
+        // Let the multi-step Gemini Vision Agent handle compound human instructions
+        if (isCompoundCommand(raw)) {
+            return null
+        }
 
         // 1. Torch / Flashlight
         if (containsAny(low, "torch", "flashlight", "टॉर्च", "फ्लैश", "लाइट")) {
@@ -47,14 +65,55 @@ object JarvisCommandRouter {
         if (containsAny(low, "go back", "back karo", "वापस जाओ", "पीछे जाओ") || low == "back") {
             return BrainResult("पीछे जा रहा हूँ।", listOf(JarvisAction.GlobalNav(GlobalNavAction.BACK)))
         }
-        if (containsAny(low, "scroll down", "niche scroll", "नीचे स्क्रॉल", "नीचे जाओ")) {
+        if (containsAny(low, "scroll down", "niche scroll", "नीचे स्क्रॉल", "नीचे जाओ", "next video", "next reel", "next short", "अगला वीडियो", "अगली रील")) {
             return BrainResult("नीचे स्क्रॉल कर रहा हूँ।", listOf(JarvisAction.Scroll("down")))
         }
-        if (containsAny(low, "scroll up", "upar scroll", "ऊपर स्क्रॉल", "ऊपर जाओ")) {
+        if (containsAny(low, "scroll up", "upar scroll", "ऊपर स्क्रॉल", "ऊपर जाओ", "previous video", "prev video", "पिछला वीडियो")) {
             return BrainResult("ऊपर स्क्रॉल कर रहा हूँ।", listOf(JarvisAction.Scroll("up")))
+        }
+        if (containsAny(low, "scroll right", "swipe left", "दाएँ स्क्रॉल", "बायें स्वाइप")) {
+            return BrainResult("दाएँ स्वाइप कर रहा हूँ।", listOf(JarvisAction.Scroll("right")))
+        }
+        if (containsAny(low, "scroll left", "swipe right", "बाएँ स्क्रॉल", "दायें स्वाइप")) {
+            return BrainResult("बाएँ स्वाइप कर रहा हूँ।", listOf(JarvisAction.Scroll("left")))
         }
         if (containsAny(low, "read screen", "screen padho", "स्क्रीन पढ़ो", "स्क्रीन पर क्या है", "what is on screen")) {
             return BrainResult("स्क्रीन पढ़ रहा हूँ।", listOf(JarvisAction.ReadScreen))
+        }
+
+        // 2b. Fast Social / Video Offline Shortcuts (YouTube, Instagram Reels, Shorts, etc.)
+        if (Regex("^(?:like|like karo|is video ko like karo|like this|like button|लाइक|लाइक करो|वीडियो लाइक करो|इस वीडियो को लाइक करो|पेज लाइक करो)$", RegexOption.IGNORE_CASE).matches(raw)) {
+            return BrainResult("Like बटन दबा रहा हूँ।", listOf(JarvisAction.TapText("Like")))
+        }
+        if (Regex("^(?:dislike|dislike karo|डिसलाइक|डिसलाइक करो)$", RegexOption.IGNORE_CASE).matches(raw)) {
+            return BrainResult("Dislike बटन दबा रहा हूँ।", listOf(JarvisAction.TapText("Dislike")))
+        }
+        if (Regex("^(?:subscribe|subscribe karo|सब्सक्राइब|सब्सक्राइब करो|चैनल सब्सक्राइब करो)$", RegexOption.IGNORE_CASE).matches(raw)) {
+            return BrainResult("Subscribe बटन दबा रहा हूँ।", listOf(JarvisAction.TapText("Subscribe")))
+        }
+        if (Regex("^(?:comment|comments|comment kholo|open comments|कमेंट|कमेंट खोलो|कमेंट्स खोलो|कमेंट बॉक्स खोलो)$", RegexOption.IGNORE_CASE).matches(raw)) {
+            return BrainResult("Comments खोल रहा हूँ।", listOf(JarvisAction.TapText("Comment")))
+        }
+        if (Regex("^(?:share|share karo|शेयर|शेयर करो)$", RegexOption.IGNORE_CASE).matches(raw)) {
+            return BrainResult("Share बटन दबा रहा हूँ।", listOf(JarvisAction.TapText("Share")))
+        }
+        if (Regex("^(?:pause|pause video|video roko|पॉज|रोको|वीडियो रोको)$", RegexOption.IGNORE_CASE).matches(raw)) {
+            return BrainResult("वीडियो पॉज़ कर रहा हूँ।", listOf(JarvisAction.TapText("Pause")))
+        }
+        if (Regex("^(?:resume|play video|वीडियो चलाओ|रिज्यूम)$", RegexOption.IGNORE_CASE).matches(raw)) {
+            return BrainResult("वीडियो प्ले कर रहा हूँ।", listOf(JarvisAction.TapText("Play")))
+        }
+        if (Regex("^(?:press enter|enter|enter dabao|एंटर|एंटर दबाओ|submit search)$", RegexOption.IGNORE_CASE).matches(raw)) {
+            return BrainResult("Enter दबा रहा हूँ।", listOf(JarvisAction.PressEnter))
+        }
+
+        // Tap element by numeric id: "tap #3" or "tap id 3"
+        val tapIdMatch = Regex("^(?:tap|click|टैप)\\s+(?:#|id\\s*)(\\d+)$", RegexOption.IGNORE_CASE).find(raw)
+        if (tapIdMatch != null) {
+            val id = tapIdMatch.groupValues[1].toIntOrNull()
+            if (id != null) {
+                return BrainResult("एलिमेंट [$id] पर टैप कर रहा हूँ।", listOf(JarvisAction.TapElement(id, "#$id")))
+            }
         }
 
         // Tap <text> / Click <text>
@@ -147,7 +206,7 @@ object JarvisCommandRouter {
             return BrainResult("एक्सेसिबिलिटी सेटिंग्स खोल रहा हूँ।", listOf(JarvisAction.OpenSetting(SettingTarget.ACCESSIBILITY)))
         }
 
-        // 8. Calls
+        // 8. Calls & Messaging Drafts
         val digits = Regex("(\\+?\\d[\\d\\s-]{7,14}\\d)").find(raw)?.groupValues?.get(1)
             ?.replace(Regex("[\\s-]"), "")
         if (digits != null && containsAny(low, "call", "कॉल", "फोन लगा", "फ़ोन लगा", "dial")) {
@@ -193,7 +252,7 @@ object JarvisCommandRouter {
         // Simple greetings (offline)
         if (containsAny(low, "hello jarvis", "hi jarvis", "hey jarvis", "नमस्ते", "हेलो", "कौन हो", "who are you")) {
             return BrainResult(
-                "नमस्ते इमरान! मैं आपका Imran Jarvis AI हूँ। मैं ऐप्स खोलने, टॉर्च/वॉल्यूम/ब्राइटनेस कंट्रोल, स्क्रीन स्क्रॉल/टैप, अलार्म, और बैटरी/तापमान बताने के लिए तैयार हूँ।",
+                "नमस्ते इमरान! मैं Imran Jarvis v2.0 हूँ — Gemini Helium, फ़्लोटिंग Mini-HUD, एनिमेटेड ऐरो और स्क्रीन-विज़न के साथ तैयार!",
                 emptyList()
             )
         }

@@ -6,95 +6,83 @@ import android.os.Bundle
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
-import android.speech.tts.TextToSpeech
-import android.speech.tts.UtteranceProgressListener
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.imran.jarvis.ai.GeminiBrainClient
 import com.imran.jarvis.core.ActionLogEntry
 import com.imran.jarvis.core.ChatMessage
+import com.imran.jarvis.core.GeminiModel
 import com.imran.jarvis.core.JarvisAction
-import com.imran.jarvis.core.JarvisCommandRouter
-import com.imran.jarvis.core.JarvisDeviceController
 import com.imran.jarvis.core.JarvisPrefs
 import com.imran.jarvis.core.OrbState
-import com.imran.jarvis.service.JarvisAccessibilityService
-import kotlinx.coroutines.delay
+import com.imran.jarvis.core.PendingConfirmation
+import com.imran.jarvis.service.JarvisAgentExecutor
+import com.imran.jarvis.service.JarvisPointerOverlay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.util.Locale
 
 enum class JarvisTab { ASSISTANT, CONTROL, BRAIN, SAFETY }
 
 data class JarvisUiState(
     val activeTab: JarvisTab = JarvisTab.ASSISTANT,
     val orbState: OrbState = OrbState.IDLE,
+    val isAgentRunning: Boolean = false,
+    val currentStep: Int = 0,
+    val maxSteps: Int = JarvisAgentExecutor.MAX_STEPS,
+    val statusText: String = "बोलने के लिए ऑर्ब दबाएँ",
     val partialTranscript: String = "",
+    val pendingConfirm: PendingConfirmation? = null,
     val messages: List<ChatMessage> = emptyList(),
     val actionLogs: List<ActionLogEntry> = emptyList(),
     val geminiApiKey: String = "",
+    val selectedModel: GeminiModel = GeminiModel.HELIUM,
     val isHindiVoice: Boolean = true,
     val isTtsEnabled: Boolean = true,
+    val isVisionEnabled: Boolean = true,
+    val isPointerArrowEnabled: Boolean = true,
+    val isConfirmBeforePost: Boolean = true,
     val toastMessage: String? = null,
     val isToastError: Boolean = false
 )
 
-class JarvisViewModel(application: Application) : AndroidViewModel(application), TextToSpeech.OnInitListener {
+class JarvisViewModel(application: Application) : AndroidViewModel(application) {
 
     private val prefs = JarvisPrefs(application)
-    val controller = JarvisDeviceController(application)
+    private var speechRecognizer: SpeechRecognizer? = null
 
     private val _state = MutableStateFlow(
         JarvisUiState(
             geminiApiKey = prefs.getGeminiApiKey(),
+            selectedModel = prefs.getSelectedModel(),
             isHindiVoice = prefs.isHindiVoice(),
             isTtsEnabled = prefs.isTtsEnabled(),
-            messages = listOf(
-                ChatMessage(
-                    fromUser = false,
-                    text = "नमस्ते इमरान! मैं Imran Jarvis हूँ। बोलकर या लिखकर आदेश दें — जैसे 'YouTube खोलो', 'टॉर्च चालू करो', 'बैटरी बताओ', 'नीचे स्क्रॉल करो', या 'सुबह 7 बजे अलार्म लगाओ'।"
-                )
-            )
+            isVisionEnabled = prefs.isVisionEnabled(),
+            isPointerArrowEnabled = prefs.isPointerArrowEnabled(),
+            isConfirmBeforePost = prefs.isConfirmBeforePost()
         )
     )
     val state: StateFlow<JarvisUiState> = _state.asStateFlow()
 
-    private var tts: TextToSpeech? = null
-    private var ttsReady = false
-    private var speechRecognizer: SpeechRecognizer? = null
-
     init {
-        runCatching { tts = TextToSpeech(application, this) }
-    }
-
-    override fun onInit(status: Int) {
-        if (status == TextToSpeech.SUCCESS) {
-            ttsReady = true
-            applyTtsLocale()
-            tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                override fun onStart(utteranceId: String?) {
-                    _state.update { it.copy(orbState = OrbState.SPEAKING) }
+        JarvisAgentExecutor.init(application)
+        viewModelScope.launch {
+            JarvisAgentExecutor.state.collect { live ->
+                _state.update {
+                    it.copy(
+                        orbState = if (it.orbState == OrbState.LISTENING) OrbState.LISTENING else live.orbState,
+                        isAgentRunning = live.isRunning,
+                        currentStep = live.currentStep,
+                        maxSteps = live.maxSteps,
+                        statusText = live.statusText,
+                        pendingConfirm = live.pendingConfirm,
+                        messages = live.messages,
+                        actionLogs = live.actionLogs
+                    )
                 }
-
-                override fun onDone(utteranceId: String?) {
-                    _state.update { if (it.orbState == OrbState.SPEAKING) it.copy(orbState = OrbState.IDLE) else it }
-                }
-
-                @Deprecated("Deprecated in Java")
-                override fun onError(utteranceId: String?) {
-                    _state.update { it.copy(orbState = OrbState.IDLE) }
-                }
-            })
+            }
         }
-    }
-
-    private fun applyTtsLocale() {
-        val locale = if (_state.value.isHindiVoice) Locale("hi", "IN") else Locale("en", "IN")
-        tts?.language = locale
-        tts?.setSpeechRate(1.03f)
     }
 
     fun selectTab(tab: JarvisTab) {
@@ -114,31 +102,63 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application),
         _state.update { it.copy(geminiApiKey = key.trim()) }
         showToast(
             if (key.isBlank()) "Gemini Key हटा दी गई — Offline मोड चालू।"
-            else "✓ Gemini AI दिमाग सक्रिय हो गया!"
+            else "✓ ${_state.value.selectedModel.displayName} (Interactions API) सक्रिय!"
         )
+    }
+
+    fun setSelectedModel(model: GeminiModel) {
+        prefs.setSelectedModel(model)
+        _state.update { it.copy(selectedModel = model) }
+        showToast("✓ मॉडल बदला गया: ${model.displayName}")
     }
 
     fun setHindiVoice(enabled: Boolean) {
         prefs.setHindiVoice(enabled)
         _state.update { it.copy(isHindiVoice = enabled) }
-        if (ttsReady) applyTtsLocale()
+        JarvisAgentExecutor.applyTtsLocale(getApplication())
     }
 
     fun setTtsEnabled(enabled: Boolean) {
         prefs.setTtsEnabled(enabled)
         _state.update { it.copy(isTtsEnabled = enabled) }
-        if (!enabled) tts?.stop()
+    }
+
+    fun setVisionEnabled(enabled: Boolean) {
+        prefs.setVisionEnabled(enabled)
+        _state.update { it.copy(isVisionEnabled = enabled) }
+        showToast(
+            if (enabled) "✓ लाइव स्क्रीन-विज़न चालू (Banking ऐप्स हमेशा ब्लॉक)।"
+            else "स्क्रीन-विज़न बंद (सिर्फ़ UI टेक्स्ट ट्री)।"
+        )
+    }
+
+    fun setPointerArrowEnabled(enabled: Boolean) {
+        prefs.setPointerArrowEnabled(enabled)
+        _state.update { it.copy(isPointerArrowEnabled = enabled) }
+        if (enabled) {
+            JarvisPointerOverlay.ensureAttached(getApplication())
+            showToast("✓ एनिमेटेड सायन पॉइंटर ऐरो चालू!")
+        } else {
+            JarvisPointerOverlay.detach()
+            showToast("पॉइंटर ऐरो बंद।")
+        }
+    }
+
+    fun setConfirmBeforePost(enabled: Boolean) {
+        prefs.setConfirmBeforePost(enabled)
+        _state.update { it.copy(isConfirmBeforePost = enabled) }
+    }
+
+    fun respondConfirmation(approved: Boolean) {
+        JarvisAgentExecutor.respondConfirmation(approved)
+    }
+
+    fun cancelActiveTask() {
+        JarvisAgentExecutor.cancelActiveTask()
     }
 
     fun clearHistory() {
-        _state.update {
-            it.copy(
-                messages = listOf(
-                    ChatMessage(fromUser = false, text = "मेमोरी साफ़ कर दी गई। नया आदेश दें!")
-                ),
-                actionLogs = emptyList()
-            )
-        }
+        JarvisAgentExecutor.clearHistory()
     }
 
     fun startListening() {
@@ -149,6 +169,7 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application),
         }
         stopListening()
         _state.update { it.copy(orbState = OrbState.LISTENING, partialTranscript = "") }
+        JarvisAgentExecutor.updateOrbState(OrbState.LISTENING, "सुन रहा हूँ...")
 
         val recognizer = SpeechRecognizer.createSpeechRecognizer(app)
         speechRecognizer = recognizer
@@ -169,16 +190,17 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application),
                     else -> "Voice एरर ($error)"
                 }
                 _state.update { it.copy(orbState = OrbState.IDLE, partialTranscript = "") }
+                JarvisAgentExecutor.updateOrbState(OrbState.IDLE, msg)
                 showToast(msg, true)
             }
 
             override fun onResults(results: Bundle?) {
                 val spoken = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
-                _state.update { it.copy(partialTranscript = "") }
+                _state.update { it.copy(partialTranscript = "", orbState = OrbState.IDLE) }
                 if (spoken.isNotBlank()) {
                     submitCommand(spoken)
                 } else {
-                    _state.update { it.copy(orbState = OrbState.IDLE) }
+                    JarvisAgentExecutor.updateOrbState(OrbState.IDLE, "आवाज़ सुनाई नहीं दी।")
                 }
             }
 
@@ -209,108 +231,16 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application),
     }
 
     fun submitCommand(rawText: String) {
-        val text = rawText.trim()
-        if (text.isEmpty()) return
-
-        _state.update {
-            it.copy(
-                orbState = OrbState.THINKING,
-                messages = it.messages + ChatMessage(fromUser = true, text = text)
-            )
-        }
-
-        viewModelScope.launch {
-            val offline = JarvisCommandRouter.parse(text)
-            val apiKey = _state.value.geminiApiKey
-
-            val brainResult = when {
-                offline != null -> offline
-                apiKey.isNotBlank() -> {
-                    val screenText = JarvisAccessibilityService.instance?.readVisibleScreenText(600).orEmpty()
-                    GeminiBrainClient.askGemini(apiKey, text, screenText).getOrElse { err ->
-                        _state.update {
-                            it.copy(
-                                orbState = OrbState.IDLE,
-                                messages = it.messages + ChatMessage(
-                                    fromUser = false,
-                                    text = "Gemini एरर: ${err.message ?: "कनेक्शन विफल"}",
-                                    tag = "ERROR"
-                                )
-                            )
-                        }
-                        return@launch
-                    }
-                }
-                else -> {
-                    val fallback = "यह कमांड Offline मोड में नहीं मिला। सीधे 'YouTube खोलो', 'टॉर्च चालू करो', 'नीचे स्क्रॉल करो', 'बैटरी बताओ' बोलें, या 'दिमाग' टैब में अपनी Gemini API Key जोड़कर किसी भी सवाल/टास्क का जवाब पाएँ।"
-                    appendReplyAndSpeak(fallback, "OFFLINE")
-                    return@launch
-                }
-            }
-
-            val spokenParts = mutableListOf<String>()
-            var anyReport = false
-            for (action in brainResult.actions) {
-                val report = controller.execute(action)
-                anyReport = true
-                logAction(action, report.success, report.detail)
-                if (report.speakOverride != null) {
-                    spokenParts.add(report.speakOverride)
-                } else if (!report.success) {
-                    spokenParts.add(report.detail)
-                }
-                if (brainResult.actions.size > 1) delay(450)
-            }
-
-            val finalReply = when {
-                spokenParts.isNotEmpty() -> spokenParts.joinToString(" ")
-                else -> brainResult.reply
-            }
-            val tag = if (brainResult.fromGemini) "GEMINI AI" else if (anyReport) "LOCAL ACTION" else "OFFLINE"
-            appendReplyAndSpeak(finalReply, tag)
-        }
+        JarvisAgentExecutor.submitCommand(getApplication(), rawText)
     }
 
     fun executeDirectAction(action: JarvisAction, label: String) {
-        val report = controller.execute(action)
-        logAction(action, report.success, report.detail)
+        val report = JarvisAgentExecutor.runDirectAction(getApplication(), action, label)
         showToast(report.detail, !report.success)
-        if (report.speakOverride != null) {
-            appendReplyAndSpeak(report.speakOverride, label)
-        }
-    }
-
-    private fun logAction(action: JarvisAction, ok: Boolean, detail: String) {
-        val entry = ActionLogEntry(
-            actionLabel = action::class.simpleName ?: "Action",
-            success = ok,
-            detail = detail
-        )
-        _state.update {
-            it.copy(actionLogs = (listOf(entry) + it.actionLogs).take(60))
-        }
-    }
-
-    private fun appendReplyAndSpeak(reply: String, tag: String) {
-        _state.update {
-            it.copy(
-                messages = it.messages + ChatMessage(fromUser = false, text = reply, tag = tag),
-                orbState = if (it.isTtsEnabled && ttsReady) OrbState.SPEAKING else OrbState.IDLE
-            )
-        }
-        if (_state.value.isTtsEnabled && ttsReady) {
-            tts?.speak(reply, TextToSpeech.QUEUE_FLUSH, null, "jarvis_${System.currentTimeMillis()}")
-        } else {
-            _state.update { it.copy(orbState = OrbState.IDLE) }
-        }
     }
 
     override fun onCleared() {
         stopListening()
-        runCatching {
-            tts?.stop()
-            tts?.shutdown()
-        }
         super.onCleared()
     }
 }
