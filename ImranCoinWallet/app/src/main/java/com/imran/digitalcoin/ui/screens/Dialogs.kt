@@ -22,7 +22,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.VpnKey
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -41,6 +43,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.imran.digitalcoin.BuildConfig
+import com.imran.digitalcoin.data.AppLanguage
 import com.imran.digitalcoin.data.FormatUtils
 import com.imran.digitalcoin.data.QrUtils
 import com.imran.digitalcoin.data.TxType
@@ -182,12 +186,16 @@ fun SettingsDialog(
     user: UserProfile,
     isAdmin: Boolean,
     isPinEnabled: Boolean,
+    isRefreshing: Boolean = false,
     strings: WalletStrings,
+    onRefreshProfile: () -> Unit = {},
+    onSendPasswordReset: () -> Unit = {},
     onSetupOrChangePin: () -> Unit,
     onDisablePin: () -> Unit,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
+    val isHi = strings.lang == AppLanguage.HINDI
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -206,30 +214,52 @@ fun SettingsDialog(
                     fontWeight = FontWeight.Bold
                 )
                 StatusPill(
-                    label = if (isAdmin) strings.adminBadge else strings.liveBadge,
-                    isLive = true
+                    label = if (isAdmin) strings.adminBadge else "v${BuildConfig.VERSION_NAME}",
+                    isLive = !user.isBlocked
                 )
             }
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 // Profile Section
                 Surface(
                     shape = RoundedCornerShape(14.dp),
                     color = Slate900,
-                    border = BorderStroke(1.dp, Slate700)
+                    border = BorderStroke(1.dp, if (user.isBlocked) Rose400.copy(alpha = 0.55f) else Slate700)
                 ) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                        verticalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
-                        Text(strings.profileSection, color = Amber400, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        Text(user.name, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(strings.profileSection, color = Amber400, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Text(
+                                text = if (user.isBlocked) {
+                                    if (isHi) "ब्लॉक (Blocked)" else "Blocked"
+                                } else {
+                                    if (isHi) "सक्रिय (Active)" else "Active"
+                                },
+                                color = if (user.isBlocked) Rose400 else Emerald400,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        Text(user.name.ifBlank { "Wallet User" }, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                         if (user.username.isNotBlank()) Text(user.username, color = Slate300, fontSize = 12.sp)
                         if (user.email.isNotBlank()) Text(user.email, color = Slate400, fontSize = 12.sp)
                         if (user.mobile.isNotBlank()) Text("+91 ${user.mobile}", color = Slate400, fontSize = 12.sp)
+                        Text(
+                            text = "${if (isHi) "लाइव बैलेंस:" else "Live Balance:"} ${FormatUtils.formatCoins(user.balance)} COINS",
+                            color = Emerald400,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold
+                        )
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
@@ -250,6 +280,45 @@ fun SettingsDialog(
                                 modifier = Modifier.size(30.dp)
                             ) {
                                 Icon(Icons.Rounded.ContentCopy, contentDescription = null, tint = Amber400, modifier = Modifier.size(16.dp))
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            OutlinedButton(
+                                onClick = onRefreshProfile,
+                                enabled = !isRefreshing,
+                                shape = RoundedCornerShape(10.dp),
+                                border = BorderStroke(1.dp, Emerald400.copy(alpha = 0.55f)),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(Icons.Rounded.Refresh, contentDescription = null, tint = Emerald400, modifier = Modifier.size(15.dp))
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = if (isRefreshing) "..." else if (isHi) "सिंक करें" else "Sync",
+                                    color = Emerald400,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1
+                                )
+                            }
+                            OutlinedButton(
+                                onClick = onSendPasswordReset,
+                                shape = RoundedCornerShape(10.dp),
+                                border = BorderStroke(1.dp, Amber400.copy(alpha = 0.55f)),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(Icons.Rounded.VpnKey, contentDescription = null, tint = Amber400, modifier = Modifier.size(15.dp))
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = if (isHi) "पासवर्ड रीसेट" else "Reset Pass",
+                                    color = Amber400,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1
+                                )
                             }
                         }
                     }
@@ -300,7 +369,7 @@ fun SettingsDialog(
                 }
 
                 Text(
-                    text = "${strings.firebaseProjectLabel} cardpay-50c00",
+                    text = "${strings.firebaseProjectLabel} cardpay-50c00 • v${BuildConfig.VERSION_NAME}",
                     color = Slate400,
                     fontSize = 11.sp
                 )

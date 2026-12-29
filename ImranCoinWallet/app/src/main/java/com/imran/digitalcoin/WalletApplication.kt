@@ -4,6 +4,7 @@ import android.app.Application
 import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseOptions
 import com.google.firebase.database.FirebaseDatabase
+import com.imran.digitalcoin.data.PaymentConfig
 
 class WalletApplication : Application() {
 
@@ -15,12 +16,12 @@ class WalletApplication : Application() {
     private fun initFirebaseIfNeeded() {
         if (FirebaseApp.getApps(this).isEmpty()) {
             val options = FirebaseOptions.Builder()
-                .setApiKey("AIzaSyBRxmhRbGjvdUY6pUe9L4bIrRwXL7230Hg")
-                .setApplicationId("1:923476412963:web:19c6de7aa5666956227f96")
-                .setDatabaseUrl("https://cardpay-50c00-default-rtdb.firebaseio.com")
-                .setProjectId("cardpay-50c00")
-                .setStorageBucket("cardpay-50c00.firebasestorage.app")
-                .setGcmSenderId("923476412963")
+                .setApiKey(PaymentConfig.FIREBASE_API_KEY)
+                .setApplicationId(PaymentConfig.FIREBASE_APP_ID)
+                .setDatabaseUrl(PaymentConfig.DATABASE_URL)
+                .setProjectId(PaymentConfig.PROJECT_ID)
+                .setStorageBucket(PaymentConfig.STORAGE_BUCKET)
+                .setGcmSenderId(PaymentConfig.GCM_SENDER_ID)
                 .build()
             FirebaseApp.initializeApp(this, options)
         }

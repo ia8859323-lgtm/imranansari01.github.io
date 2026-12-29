@@ -32,6 +32,20 @@ class WalletRepository {
 
     fun currentFirebaseUid(): String? = runCatching { auth.currentUser?.uid }.getOrNull()
 
+    fun currentAuthEmail(): String? = runCatching { auth.currentUser?.email }.getOrNull()
+
+    /**
+     * Reloads the active Firebase Auth user so Admin changes to email or disabled/deleted status
+     * in Firebase Console are detected immediately.
+     */
+    suspend fun reloadCurrentAuthUser(): Result<String?> {
+        return runCatching {
+            val user = auth.currentUser ?: return@runCatching null
+            user.reload().await()
+            auth.currentUser?.email?.let { FormatUtils.cleanEmail(it) }
+        }
+    }
+
     suspend fun registerWithFirebase(
         name: String,
         email: String,
@@ -41,9 +55,10 @@ class WalletRepository {
     ): Result<UserProfile> {
         return runCatching {
             val cleanName = name.trim()
-            val cleanEmail = email.trim().lowercase()
+            val cleanEmail = FormatUtils.cleanEmail(email)
             val cleanMobile = mobile.trim()
             val cleanUsername = username.trim().lowercase()
+            if (!FormatUtils.isValidEmail(cleanEmail)) error("INVALID_EMAIL")
             val result = auth.createUserWithEmailAndPassword(cleanEmail, password).await()
             val user = result.user ?: error("User creation returned null")
             runCatching {
@@ -67,44 +82,142 @@ class WalletRepository {
                 "mobile" to profile.mobile,
                 "username" to profile.username,
                 "balance" to profile.balance,
+                "isBlocked" to false,
                 "createdAt" to ServerValue.TIMESTAMP
             )
-            rtdb.child("users").child(user.uid).setValue(data).await()
-            runCatching { syncDirectoryEntry(profile) }
+            runCatching {
+                rtdb.child("users").child(user.uid).setValue(data).await()
+                syncDirectoryEntry(profile)
+            }
             profile
         }
     }
 
-    suspend fun signInWithFirebase(email: String, password: String): Result<UserProfile> {
+    suspend fun signInWithFirebase(
+        email: String,
+        password: String
+    ): Result<Pair<UserProfile, String?>> {
         return runCatching {
-            val cleanEmail = email.trim().lowercase()
+            val cleanEmail = FormatUtils.cleanEmail(email)
+            if (!FormatUtils.isValidEmail(cleanEmail)) error("INVALID_EMAIL")
             val result = auth.signInWithEmailAndPassword(cleanEmail, password).await()
             val user = result.user ?: error("Sign in failed")
-            val snap = rtdb.child("users").child(user.uid).get().await()
-            if (snap.exists()) {
-                val existing = parseUserSnapshot(user.uid, snap)
-                runCatching { syncDirectoryEntry(existing) }
-                existing
-            } else {
-                val created = UserProfile(
+            runCatching { user.reload().await() }
+            val freshAuthEmail = FormatUtils.cleanEmail(user.email ?: cleanEmail)
+            val fallbackName = (user.displayName?.takeIf { it.isNotBlank() }
+                ?: freshAuthEmail.substringBefore("@")).ifBlank { "Wallet User" }
+            val fallbackUsername = "${freshAuthEmail.substringBefore("@")}@digicoin"
+
+            var dbWarning: String? = null
+            val profile = try {
+                val userRef = rtdb.child("users").child(user.uid)
+                val snap = userRef.get().await()
+                if (snap.exists()) {
+                    val existing = parseUserSnapshot(user.uid, snap)
+                    // If Admin changed the user's Auth email in Firebase Console, sync RTDB email automatically.
+                    val synced = if (freshAuthEmail.isNotBlank() &&
+                        !existing.email.equals(freshAuthEmail, ignoreCase = true)
+                    ) {
+                        runCatching { userRef.child("email").setValue(freshAuthEmail).await() }
+                        existing.copy(email = freshAuthEmail)
+                    } else {
+                        existing
+                    }
+                    runCatching { syncDirectoryEntry(synced) }
+                    synced
+                } else {
+                    // User was added directly in Firebase Console Authentication without an RTDB node yet.
+                    val created = UserProfile(
+                        uid = user.uid,
+                        name = fallbackName,
+                        email = freshAuthEmail,
+                        username = fallbackUsername,
+                        balance = PaymentConfig.INITIAL_SIGNUP_BALANCE,
+                        isBlocked = false,
+                        createdAt = System.currentTimeMillis()
+                    )
+                    val writeRes = runCatching {
+                        userRef.setValue(
+                            mapOf(
+                                "name" to created.name,
+                                "email" to created.email,
+                                "mobile" to "",
+                                "username" to created.username,
+                                "balance" to created.balance,
+                                "isBlocked" to false,
+                                "createdAt" to ServerValue.TIMESTAMP
+                            )
+                        ).await()
+                        syncDirectoryEntry(created)
+                    }
+                    if (writeRes.isFailure) {
+                        dbWarning = writeRes.exceptionOrNull()?.message
+                    }
+                    created
+                }
+            } catch (e: Exception) {
+                // Never block a valid Firebase Auth login due to transient RTDB/rule error.
+                dbWarning = e.message
+                UserProfile(
                     uid = user.uid,
-                    name = (user.displayName ?: cleanEmail.substringBefore("@")).ifBlank { "Wallet User" },
-                    email = (user.email ?: cleanEmail).lowercase(),
-                    username = "${cleanEmail.substringBefore("@")}@digicoin",
+                    name = fallbackName,
+                    email = freshAuthEmail,
+                    username = fallbackUsername,
                     balance = PaymentConfig.INITIAL_SIGNUP_BALANCE,
                     isBlocked = false,
                     createdAt = System.currentTimeMillis()
                 )
-                rtdb.child("users").child(user.uid).setValue(
-                    mapOf(
-                        "name" to created.name,
-                        "email" to created.email,
-                        "username" to created.username,
-                        "balance" to created.balance,
-                        "createdAt" to ServerValue.TIMESTAMP
-                    )
-                ).await()
-                runCatching { syncDirectoryEntry(created) }
+            }
+            profile to dbWarning
+        }
+    }
+
+    suspend fun refreshUserProfile(uid: String): Result<UserProfile> {
+        return runCatching {
+            val freshAuthEmail = reloadCurrentAuthUser().getOrNull()
+                ?: currentAuthEmail()?.let { FormatUtils.cleanEmail(it) }
+                ?: ""
+            val userRef = rtdb.child("users").child(uid)
+            val snap = userRef.get().await()
+            if (snap.exists()) {
+                val parsed = parseUserSnapshot(uid, snap)
+                val synced = if (freshAuthEmail.isNotBlank() &&
+                    !parsed.email.equals(freshAuthEmail, ignoreCase = true)
+                ) {
+                    runCatching { userRef.child("email").setValue(freshAuthEmail).await() }
+                    parsed.copy(email = freshAuthEmail)
+                } else {
+                    parsed
+                }
+                runCatching { syncDirectoryEntry(synced) }
+                synced
+            } else {
+                val user = auth.currentUser
+                val name = (user?.displayName?.takeIf { it.isNotBlank() }
+                    ?: freshAuthEmail.substringBefore("@")).ifBlank { "Wallet User" }
+                val created = UserProfile(
+                    uid = uid,
+                    name = name,
+                    email = freshAuthEmail,
+                    username = if (freshAuthEmail.isNotBlank()) "${freshAuthEmail.substringBefore("@")}@digicoin" else "",
+                    balance = PaymentConfig.INITIAL_SIGNUP_BALANCE,
+                    isBlocked = false,
+                    createdAt = System.currentTimeMillis()
+                )
+                runCatching {
+                    userRef.setValue(
+                        mapOf(
+                            "name" to created.name,
+                            "email" to created.email,
+                            "mobile" to "",
+                            "username" to created.username,
+                            "balance" to created.balance,
+                            "isBlocked" to false,
+                            "createdAt" to ServerValue.TIMESTAMP
+                        )
+                    ).await()
+                    syncDirectoryEntry(created)
+                }
                 created
             }
         }
@@ -112,7 +225,7 @@ class WalletRepository {
 
     suspend fun sendPasswordResetEmail(email: String): Result<Unit> {
         return runCatching {
-            val clean = email.trim().lowercase()
+            val clean = FormatUtils.cleanEmail(email)
             if (!FormatUtils.isValidEmail(clean)) error("INVALID_EMAIL")
             auth.sendPasswordResetEmail(clean).await()
         }
@@ -141,10 +254,20 @@ class WalletRepository {
 
     fun observeFirebaseUser(uid: String, onError: (String) -> Unit = {}): Flow<UserProfile?> = callbackFlow {
         val ref = rtdb.child("users").child(uid)
+        runCatching { ref.keepSynced(true) }
         val listener = object : ValueEventListener {
             override fun onDataChange(snapshot: DataSnapshot) {
                 if (snapshot.exists()) {
-                    trySend(parseUserSnapshot(uid, snapshot))
+                    val parsed = parseUserSnapshot(uid, snapshot)
+                    val authEmail = currentAuthEmail()?.let { FormatUtils.cleanEmail(it) }
+                    val merged = if (!authEmail.isNullOrBlank() &&
+                        !parsed.email.equals(authEmail, ignoreCase = true)
+                    ) {
+                        parsed.copy(email = authEmail)
+                    } else {
+                        parsed
+                    }
+                    trySend(merged)
                 }
             }
 
@@ -596,37 +719,65 @@ class WalletRepository {
         }
     }
 
+    private fun readLong(snap: DataSnapshot): Long {
+        return when (val v = snap.value) {
+            is Long -> v
+            is Int -> v.toLong()
+            is Double -> v.toLong()
+            is String -> v.toLongOrNull() ?: 0L
+            else -> 0L
+        }
+    }
+
+    private fun readBoolean(snap: DataSnapshot): Boolean {
+        return when (val v = snap.value) {
+            is Boolean -> v
+            is String -> v.equals("true", ignoreCase = true) || v == "1"
+            is Long -> v != 0L
+            is Int -> v != 0
+            else -> false
+        }
+    }
+
+    private fun readString(snap: DataSnapshot): String {
+        return when (val v = snap.value) {
+            is String -> v
+            null -> ""
+            else -> v.toString()
+        }
+    }
+
     private fun parseDirectorySnapshot(snap: DataSnapshot): UserProfile? {
-        val uid = snap.child("uid").getValue(String::class.java)?.takeIf { it.isNotBlank() } ?: return null
+        val uid = readString(snap.child("uid")).takeIf { it.isNotBlank() } ?: return null
         return UserProfile(
             uid = uid,
-            name = snap.child("name").getValue(String::class.java) ?: "Wallet User",
-            username = snap.child("username").getValue(String::class.java).orEmpty()
+            name = readString(snap.child("name")).ifBlank { "Wallet User" },
+            username = readString(snap.child("username"))
         )
     }
 
     private fun parseUserSnapshot(uid: String, snap: DataSnapshot): UserProfile {
         return UserProfile(
             uid = uid,
-            name = snap.child("name").getValue(String::class.java) ?: "Wallet User",
-            email = snap.child("email").getValue(String::class.java).orEmpty(),
-            mobile = snap.child("mobile").getValue(String::class.java).orEmpty(),
-            username = snap.child("username").getValue(String::class.java).orEmpty(),
+            name = readString(snap.child("name")).ifBlank { "Wallet User" },
+            email = readString(snap.child("email")),
+            mobile = readString(snap.child("mobile")),
+            username = readString(snap.child("username")),
             balance = readDouble(snap.child("balance")),
-            isBlocked = snap.child("isBlocked").getValue(Boolean::class.java) ?: false,
-            createdAt = snap.child("createdAt").getValue(Long::class.java) ?: 0L
+            isBlocked = readBoolean(snap.child("isBlocked")),
+            createdAt = readLong(snap.child("createdAt"))
         )
     }
 
     private fun parseTransaction(child: DataSnapshot, currentUid: String): WalletTransaction? {
         val id = child.key ?: return null
-        val senderId = child.child("senderId").getValue(String::class.java).orEmpty()
-        val receiverId = child.child("receiverId").getValue(String::class.java).orEmpty()
+        val senderId = readString(child.child("senderId"))
+        val receiverId = readString(child.child("receiverId"))
         val isSent = senderId == currentUid
         val amount = readDouble(child.child("amount"))
         val rate = readDouble(child.child("rateInr")).takeIf { it > 0.0 } ?: FormatUtils.DEFAULT_RATE_INR
         val inr = readDouble(child.child("inrAmount")).takeIf { it > 0.0 } ?: (amount * rate)
-        val typeRaw = child.child("type").getValue(String::class.java)?.lowercase()
+        val typeRaw = readString(child.child("type")).lowercase()
         val resolvedType = when (typeRaw) {
             "buy" -> TxType.BUY
             "sell" -> TxType.SELL
@@ -634,44 +785,43 @@ class WalletRepository {
         }
         return WalletTransaction(
             id = id,
-            referenceId = child.child("referenceId").getValue(String::class.java)
-                ?: id.takeLast(8).uppercase(),
+            referenceId = readString(child.child("referenceId")).ifBlank { id.takeLast(8).uppercase() },
             senderId = senderId,
-            senderName = child.child("senderName").getValue(String::class.java) ?: "User",
+            senderName = readString(child.child("senderName")).ifBlank { "User" },
             receiverId = receiverId,
-            receiverName = child.child("receiverName").getValue(String::class.java) ?: "User",
+            receiverName = readString(child.child("receiverName")).ifBlank { "User" },
             amount = amount,
             rateInr = rate,
             inrAmount = inr,
             type = resolvedType,
-            note = child.child("note").getValue(String::class.java).orEmpty(),
-            timestamp = child.child("timestamp").getValue(Long::class.java) ?: 0L
+            note = readString(child.child("note")),
+            timestamp = readLong(child.child("timestamp"))
         )
     }
 
     private fun parseTradeRequest(snap: DataSnapshot, fallbackType: TradeRequestType): TradeRequest? {
         val id = snap.key ?: return null
-        val type = TradeRequestType.fromRaw(snap.child("type").getValue(String::class.java) ?: fallbackType.raw)
+        val type = TradeRequestType.fromRaw(readString(snap.child("type")).ifBlank { fallbackType.raw })
         val coins = readDouble(snap.child("coins"))
         val rate = readDouble(snap.child("rateInr")).takeIf { it > 0.0 } ?: FormatUtils.DEFAULT_RATE_INR
         val inr = readDouble(snap.child("inrAmount")).takeIf { it > 0.0 } ?: (coins * rate)
         return TradeRequest(
             id = id,
-            referenceId = snap.child("referenceId").getValue(String::class.java) ?: id.takeLast(8).uppercase(),
-            userId = snap.child("userId").getValue(String::class.java).orEmpty(),
-            userName = snap.child("userName").getValue(String::class.java) ?: "User",
-            userEmail = snap.child("userEmail").getValue(String::class.java).orEmpty(),
+            referenceId = readString(snap.child("referenceId")).ifBlank { id.takeLast(8).uppercase() },
+            userId = readString(snap.child("userId")),
+            userName = readString(snap.child("userName")).ifBlank { "User" },
+            userEmail = readString(snap.child("userEmail")),
             type = type,
             coins = coins,
             rateInr = rate,
             inrAmount = inr,
-            utrNumber = snap.child("utrNumber").getValue(String::class.java).orEmpty(),
-            userUpiId = snap.child("userUpiId").getValue(String::class.java).orEmpty(),
-            merchantUpiId = snap.child("merchantUpiId").getValue(String::class.java) ?: PaymentConfig.MERCHANT_UPI_ID,
-            status = TradeRequestStatus.fromRaw(snap.child("status").getValue(String::class.java)),
-            adminNote = snap.child("adminNote").getValue(String::class.java).orEmpty(),
-            createdAt = snap.child("createdAt").getValue(Long::class.java) ?: 0L,
-            processedAt = snap.child("processedAt").getValue(Long::class.java) ?: 0L
+            utrNumber = readString(snap.child("utrNumber")),
+            userUpiId = readString(snap.child("userUpiId")),
+            merchantUpiId = readString(snap.child("merchantUpiId")).ifBlank { PaymentConfig.MERCHANT_UPI_ID },
+            status = TradeRequestStatus.fromRaw(readString(snap.child("status"))),
+            adminNote = readString(snap.child("adminNote")),
+            createdAt = readLong(snap.child("createdAt")),
+            processedAt = readLong(snap.child("processedAt"))
         )
     }
 

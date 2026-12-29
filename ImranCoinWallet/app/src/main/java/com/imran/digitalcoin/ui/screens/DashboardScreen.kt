@@ -29,6 +29,7 @@ import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Logout
 import androidx.compose.material.icons.rounded.QrCode2
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Send
 import androidx.compose.material.icons.rounded.ShoppingCart
@@ -152,14 +153,26 @@ fun DashboardScreen(
                         }
 
                         LanguageTogglePill(language = state.language, onClick = { viewModel.toggleLanguage() })
-                        IconButton(onClick = { showSettings = true }, modifier = Modifier.size(36.dp)) {
-                            Icon(Icons.Rounded.Security, contentDescription = "Security", tint = if (state.isPinEnabled) Emerald400 else Slate400, modifier = Modifier.size(20.dp))
+                        IconButton(
+                            onClick = { viewModel.refreshProfile() },
+                            enabled = !state.isRefreshingProfile,
+                            modifier = Modifier.size(34.dp)
+                        ) {
+                            Icon(
+                                Icons.Rounded.Refresh,
+                                contentDescription = "Sync Profile",
+                                tint = if (state.isRefreshingProfile) Slate400 else Emerald400,
+                                modifier = Modifier.size(19.dp)
+                            )
                         }
-                        IconButton(onClick = { viewModel.logout() }, modifier = Modifier.size(36.dp)) {
-                            Icon(Icons.Rounded.Logout, contentDescription = strings.logoutBtn, tint = Rose400, modifier = Modifier.size(20.dp))
+                        IconButton(onClick = { showSettings = true }, modifier = Modifier.size(34.dp)) {
+                            Icon(Icons.Rounded.Security, contentDescription = "Security", tint = if (state.isPinEnabled) Emerald400 else Slate400, modifier = Modifier.size(19.dp))
+                        }
+                        IconButton(onClick = { viewModel.logout() }, modifier = Modifier.size(34.dp)) {
+                            Icon(Icons.Rounded.Logout, contentDescription = strings.logoutBtn, tint = Rose400, modifier = Modifier.size(19.dp))
                         }
                     }
-                    if (state.isLoading) {
+                    if (state.isLoading || state.isRefreshingProfile) {
                         LinearProgressIndicator(
                             modifier = Modifier.fillMaxWidth(),
                             color = Amber400,
@@ -231,6 +244,22 @@ fun DashboardScreen(
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(12.dp)
+                    )
+                }
+            }
+
+            state.dbWarning?.let { warn ->
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    color = Amber500.copy(alpha = 0.12f),
+                    border = BorderStroke(1.dp, Amber500.copy(alpha = 0.5f))
+                ) {
+                    Text(
+                        text = "⚠ $warn",
+                        color = Amber400,
+                        fontSize = 11.sp,
+                        modifier = Modifier.padding(10.dp)
                     )
                 }
             }
@@ -335,7 +364,10 @@ fun DashboardScreen(
             user = user,
             isAdmin = state.isAdmin,
             isPinEnabled = state.isPinEnabled,
+            isRefreshing = state.isRefreshingProfile,
             strings = strings,
+            onRefreshProfile = { viewModel.refreshProfile() },
+            onSendPasswordReset = { viewModel.sendPasswordResetForCurrentUser() },
             onSetupOrChangePin = {
                 showSettings = false
                 onRequestPinSetup()

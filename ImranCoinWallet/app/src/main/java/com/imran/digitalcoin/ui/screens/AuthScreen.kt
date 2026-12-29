@@ -25,6 +25,7 @@ import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.MonetizationOn
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -32,6 +33,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -48,6 +50,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.imran.digitalcoin.BuildConfig
 import com.imran.digitalcoin.data.AppLanguage
 import com.imran.digitalcoin.data.FormatUtils
 import com.imran.digitalcoin.ui.components.DarkInputField
@@ -64,6 +67,7 @@ import com.imran.digitalcoin.ui.theme.Rose400
 import com.imran.digitalcoin.ui.theme.Slate300
 import com.imran.digitalcoin.ui.theme.Slate400
 import com.imran.digitalcoin.ui.theme.Slate700
+import com.imran.digitalcoin.ui.theme.Slate800
 import com.imran.digitalcoin.ui.theme.Slate900
 import com.imran.digitalcoin.ui.theme.Slate950
 
@@ -74,12 +78,15 @@ fun AuthScreen(
     isLoading: Boolean,
     authError: String?,
     authNotice: String?,
+    lastEmail: String = "",
+    onClearAuthMessages: () -> Unit = {},
     onToggleLanguage: () -> Unit,
     onRegisterFirebase: (name: String, email: String, mobile: String, username: String, password: String, pin: String) -> Unit,
     onSignInFirebase: (email: String, password: String) -> Unit,
     onResetPassword: (email: String) -> Unit
 ) {
-    var modeTab by remember { mutableIntStateOf(0) } // 0 = New Account (2-step), 1 = Sign In
+    val isHi = language == AppLanguage.HINDI
+    var modeTab by remember { mutableIntStateOf(0) } // 0 = Sign In (default), 1 = New Account
     var regStep by remember { mutableIntStateOf(1) } // 1 = Mobile, 2 = Profile
 
     var mobile by remember { mutableStateOf("") }
@@ -90,9 +97,19 @@ fun AuthScreen(
     var pin by remember { mutableStateOf("") }
     var showPassword by remember { mutableStateOf(false) }
 
-    var signInEmail by remember { mutableStateOf("") }
+    var signInEmail by remember { mutableStateOf(lastEmail) }
     var signInPassword by remember { mutableStateOf("") }
     var localError by remember { mutableStateOf<String?>(null) }
+
+    var showResetDialog by remember { mutableStateOf(false) }
+    var resetEmailInput by remember { mutableStateOf("") }
+    var resetDialogError by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(lastEmail) {
+        if (signInEmail.isBlank() && lastEmail.isNotBlank()) {
+            signInEmail = lastEmail
+        }
+    }
 
     val scroll = rememberScrollState()
 
@@ -104,13 +121,13 @@ fun AuthScreen(
             .padding(horizontal = 20.dp, vertical = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // Top bar with Firebase Live badge + Language Toggle
+        // Top bar with version + Firebase Live badge + Language Toggle
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            StatusPill(label = "cardpay-50c00", isLive = true)
+            StatusPill(label = "v${BuildConfig.VERSION_NAME} • cardpay-50c00", isLive = true)
             LanguageTogglePill(language = language, onClick = onToggleLanguage)
         }
 
@@ -152,7 +169,7 @@ fun AuthScreen(
                     textAlign = TextAlign.Center
                 )
 
-                // New Account vs Sign In Tabs
+                // Sign In (default) vs New Account Tabs
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -161,7 +178,7 @@ fun AuthScreen(
                         .border(1.dp, Slate700, RoundedCornerShape(12.dp))
                         .padding(4.dp)
                 ) {
-                    listOf(strings.tabNewAccount, strings.tabSignIn).forEachIndexed { idx, label ->
+                    listOf(strings.tabSignIn, strings.tabNewAccount).forEachIndexed { idx, label ->
                         val active = modeTab == idx
                         Box(
                             modifier = Modifier
@@ -171,6 +188,7 @@ fun AuthScreen(
                                 .clickable {
                                     modeTab = idx
                                     localError = null
+                                    onClearAuthMessages()
                                 }
                                 .padding(vertical = 9.dp),
                             contentAlignment = Alignment.Center
@@ -186,8 +204,80 @@ fun AuthScreen(
                 }
 
                 if (modeTab == 0) {
+                    // Returning User Sign In (Default)
+                    DarkInputField(
+                        value = signInEmail,
+                        onValueChange = { signInEmail = it.replace(" ", "") },
+                        label = strings.emailLabel,
+                        placeholder = "example@gmail.com",
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email)
+                    )
+                    DarkInputField(
+                        value = signInPassword,
+                        onValueChange = { signInPassword = it },
+                        label = strings.passwordLabel,
+                        placeholder = strings.passwordHint,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
+                        trailingContent = {
+                            IconButton(onClick = { showPassword = !showPassword }) {
+                                Icon(
+                                    imageVector = if (showPassword) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                                    contentDescription = null,
+                                    tint = Slate400
+                                )
+                            }
+                        }
+                    )
+                    Text(
+                        text = if (isHi) {
+                            "ध्यान दें: अपना Gmail पासवर्ड नहीं, Firebase का पासवर्ड डालें।"
+                        } else {
+                            "Note: Enter your Firebase password (not your Gmail password)."
+                        },
+                        color = Slate400,
+                        fontSize = 11.sp,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    GoldButton(
+                        text = if (isLoading) "..." else strings.signInBtn,
+                        enabled = !isLoading,
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = {
+                            val cleanEmail = FormatUtils.cleanEmail(signInEmail)
+                            signInEmail = cleanEmail
+                            when {
+                                !FormatUtils.isValidEmail(cleanEmail) -> localError = strings.invalidEmail
+                                signInPassword.length < 6 -> localError = strings.passwordTooShort
+                                else -> {
+                                    localError = null
+                                    onSignInFirebase(cleanEmail, signInPassword)
+                                }
+                            }
+                        }
+                    )
+                    TextButton(
+                        enabled = !isLoading,
+                        onClick = {
+                            resetEmailInput = FormatUtils.cleanEmail(signInEmail)
+                            resetDialogError = null
+                            showResetDialog = true
+                        }
+                    ) {
+                        Text(
+                            text = if (isHi) {
+                                "पासवर्ड भूल गए / नया पासवर्ड सेट करें?"
+                            } else {
+                                "Forgot Password / Set New Password?"
+                            },
+                            color = Amber400,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                } else {
                     if (regStep == 1) {
-                        // Step 1: Mobile number (matches test_coin_face2-4x53n6.html)
+                        // Step 1: Mobile number
                         DarkInputField(
                             value = mobile,
                             onValueChange = { if (it.length <= 10 && it.all(Char::isDigit)) mobile = it },
@@ -260,7 +350,7 @@ fun AuthScreen(
                         )
                         DarkInputField(
                             value = email,
-                            onValueChange = { email = it },
+                            onValueChange = { email = it.replace(" ", "") },
                             label = strings.emailLabel,
                             placeholder = "example@gmail.com",
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email)
@@ -304,10 +394,12 @@ fun AuthScreen(
                             contentColor = Color.White,
                             modifier = Modifier.fillMaxWidth(),
                             onClick = {
+                                val cleanEmail = FormatUtils.cleanEmail(email)
+                                email = cleanEmail
                                 when {
-                                    name.isBlank() || email.isBlank() || username.isBlank() ->
+                                    name.isBlank() || cleanEmail.isBlank() || username.isBlank() ->
                                         localError = strings.fillAllFields
-                                    !FormatUtils.isValidEmail(email) ->
+                                    !FormatUtils.isValidEmail(cleanEmail) ->
                                         localError = strings.invalidEmail
                                     password.length < 6 ->
                                         localError = strings.passwordTooShort
@@ -315,73 +407,10 @@ fun AuthScreen(
                                         localError = strings.invalidPinFormat
                                     else -> {
                                         localError = null
-                                        onRegisterFirebase(name, email, mobile, username, password, pin)
+                                        onRegisterFirebase(name, cleanEmail, mobile, username, password, pin)
                                     }
                                 }
                             }
-                        )
-                    }
-                } else {
-                    // Returning User Sign In
-                    DarkInputField(
-                        value = signInEmail,
-                        onValueChange = { signInEmail = it },
-                        label = strings.emailLabel,
-                        placeholder = "example@gmail.com",
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email)
-                    )
-                    DarkInputField(
-                        value = signInPassword,
-                        onValueChange = { signInPassword = it },
-                        label = strings.passwordLabel,
-                        placeholder = strings.passwordHint,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                        visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
-                        trailingContent = {
-                            IconButton(onClick = { showPassword = !showPassword }) {
-                                Icon(
-                                    imageVector = if (showPassword) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
-                                    contentDescription = null,
-                                    tint = Slate400
-                                )
-                            }
-                        }
-                    )
-                    GoldButton(
-                        text = if (isLoading) "..." else strings.signInBtn,
-                        enabled = !isLoading,
-                        modifier = Modifier.fillMaxWidth(),
-                        onClick = {
-                            when {
-                                !FormatUtils.isValidEmail(signInEmail) -> localError = strings.invalidEmail
-                                signInPassword.length < 6 -> localError = strings.passwordTooShort
-                                else -> {
-                                    localError = null
-                                    onSignInFirebase(signInEmail, signInPassword)
-                                }
-                            }
-                        }
-                    )
-                    TextButton(
-                        enabled = !isLoading,
-                        onClick = {
-                            if (!FormatUtils.isValidEmail(signInEmail)) {
-                                localError = strings.invalidEmail
-                            } else {
-                                localError = null
-                                onResetPassword(signInEmail)
-                            }
-                        }
-                    ) {
-                        Text(
-                            text = if (language == AppLanguage.HINDI) {
-                                "पासवर्ड भूल गए / नया पासवर्ड सेट करें?"
-                            } else {
-                                "Forgot Password / Set New Password?"
-                            },
-                            color = Amber400,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold
                         )
                     }
                 }
@@ -436,5 +465,68 @@ fun AuthScreen(
                 )
             }
         }
+    }
+
+    if (showResetDialog) {
+        AlertDialog(
+            onDismissRequest = { showResetDialog = false },
+            containerColor = Slate800,
+            shape = RoundedCornerShape(20.dp),
+            title = {
+                Text(
+                    text = if (isHi) "पासवर्ड रीसेट / नया सेट करें" else "Reset / Set Password",
+                    color = Amber400,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = if (isHi) {
+                            "अपना रजिस्टर्ड ईमेल डालें। हम आपके ईमेल पर Firebase पासवर्ड सेट/रीसेट लिंक भेजेंगे (Gmail इनबॉक्स या Spam देखें)।"
+                        } else {
+                            "Enter your registered email to receive a Firebase password reset link (check Inbox or Spam)."
+                        },
+                        color = Slate300,
+                        fontSize = 12.sp
+                    )
+                    DarkInputField(
+                        value = resetEmailInput,
+                        onValueChange = {
+                            resetEmailInput = it.replace(" ", "")
+                            resetDialogError = null
+                        },
+                        label = strings.emailLabel,
+                        placeholder = "example@gmail.com",
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email)
+                    )
+                    if (resetDialogError != null) {
+                        Text(resetDialogError!!, color = Rose400, fontSize = 11.sp)
+                    }
+                }
+            },
+            confirmButton = {
+                GoldButton(
+                    text = if (isHi) "लिंक भेजें" else "Send Link",
+                    onClick = {
+                        val clean = FormatUtils.cleanEmail(resetEmailInput)
+                        if (!FormatUtils.isValidEmail(clean)) {
+                            resetDialogError = strings.invalidEmail
+                        } else {
+                            signInEmail = clean
+                            showResetDialog = false
+                            localError = null
+                            onResetPassword(clean)
+                        }
+                    }
+                )
+            },
+            dismissButton = {
+                TextButton(onClick = { showResetDialog = false }) {
+                    Text(strings.cancelBtn, color = Slate300)
+                }
+            }
+        )
     }
 }

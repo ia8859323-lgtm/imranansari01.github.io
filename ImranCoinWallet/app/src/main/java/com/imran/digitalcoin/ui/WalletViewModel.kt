@@ -54,6 +54,9 @@ data class WalletUiState(
     val isError: Boolean = false,
     val authError: String? = null,
     val authNotice: String? = null,
+    val dbWarning: String? = null,
+    val lastEmail: String = "",
+    val isRefreshingProfile: Boolean = false,
     val qrSubTab: Int = 0
 )
 
@@ -70,29 +73,77 @@ class WalletViewModel(application: Application) : AndroidViewModel(application) 
     private var myReqStreamJob: Job? = null
     private var adminReqStreamJob: Job? = null
     private var lookupJob: Job? = null
+    private var hasReceivedUserSnapshot = false
 
     val strings: WalletStrings get() = stringsFor(_state.value.language)
 
     init {
         val lang = prefs.getLanguage()
         val pinEnabled = prefs.isPinEnabled()
+        val lastEmail = prefs.getLastEmail()
 
         _state.update {
             it.copy(
                 language = lang,
-                isPinEnabled = pinEnabled
+                isPinEnabled = pinEnabled,
+                lastEmail = lastEmail
             )
         }
 
         val fbUid = repo.currentFirebaseUid()
         if (fbUid != null) {
+            val authEmail = repo.currentAuthEmail().orEmpty()
+            val admin = authEmail.equals(PaymentConfig.ADMIN_EMAIL, ignoreCase = true)
             _state.update {
                 it.copy(
                     isLoggedIn = true,
-                    isPinLocked = pinEnabled
+                    isPinLocked = pinEnabled,
+                    isAdmin = admin
                 )
             }
-            attachFirebaseListeners(fbUid)
+            attachFirebaseListeners(fbUid, admin)
+            verifyActiveAuthSession(fbUid)
+        }
+    }
+
+    private fun verifyActiveAuthSession(uid: String) {
+        viewModelScope.launch {
+            val res = repo.reloadCurrentAuthUser()
+            res.onSuccess { freshEmail ->
+                if (freshEmail == null) {
+                    // User was deleted or revoked in Firebase Console
+                    logout()
+                    val msg = if (_state.value.language == AppLanguage.HINDI) {
+                        "आपका सेशन समाप्त हो गया है या अकाउंट हटाया गया है। कृपया फिर से लॉगिन करें।"
+                    } else {
+                        "Session expired or account removed. Please sign in again."
+                    }
+                    _state.update { it.copy(authError = msg) }
+                } else {
+                    prefs.setLastEmail(freshEmail)
+                    _state.update { st ->
+                        val admin = freshEmail.equals(PaymentConfig.ADMIN_EMAIL, ignoreCase = true)
+                        val updatedUser = st.currentUser?.let { u ->
+                            if (!u.email.equals(freshEmail, true)) u.copy(email = freshEmail) else u
+                        }
+                        st.copy(
+                            lastEmail = freshEmail,
+                            currentUser = updatedUser,
+                            isAdmin = admin || st.isAdmin
+                        )
+                    }
+                }
+            }.onFailure { err ->
+                val raw = err.message.orEmpty()
+                if (raw.contains("USER_DISABLED", true) ||
+                    raw.contains("USER_NOT_FOUND", true) ||
+                    raw.contains("user-disabled", true) ||
+                    raw.contains("no user record", true)
+                ) {
+                    logout()
+                    _state.update { it.copy(authError = formatFirebaseError(raw)) }
+                }
+            }
         }
     }
 
@@ -106,20 +157,98 @@ class WalletViewModel(application: Application) : AndroidViewModel(application) 
         _state.update { it.copy(statusMessage = null, authError = null, authNotice = null, isError = false) }
     }
 
+    fun clearAuthMessages() {
+        _state.update { it.copy(authError = null, authNotice = null) }
+    }
+
     fun sendPasswordReset(email: String) {
+        val clean = FormatUtils.cleanEmail(email)
         viewModelScope.launch {
             _state.update { it.copy(isLoading = true, authError = null, authNotice = null) }
-            val res = repo.sendPasswordResetEmail(email)
+            val res = repo.sendPasswordResetEmail(clean)
             res.onSuccess {
+                prefs.setLastEmail(clean)
                 val msg = if (_state.value.language == AppLanguage.HINDI) {
-                    "पासवर्ड सेट/रीसेट लिंक आपके ईमेल ($email) पर भेज दिया गया है! अपना Gmail इनबॉक्स या Spam चेक करें।"
+                    "पासवर्ड सेट/रीसेट लिंक आपके ईमेल ($clean) पर भेज दिया गया है! Gmail इनबॉक्स या Spam फ़ोल्डर चेक करें।"
                 } else {
-                    "Password reset link sent to $email! Check your inbox or Spam folder."
+                    "Password reset link sent to $clean! Check your inbox or Spam folder."
                 }
-                _state.update { it.copy(isLoading = false, authNotice = msg) }
+                _state.update { it.copy(isLoading = false, authNotice = msg, lastEmail = clean) }
             }.onFailure { err ->
                 val msg = formatFirebaseError(err.message)
                 _state.update { it.copy(isLoading = false, authError = msg) }
+            }
+        }
+    }
+
+    fun sendPasswordResetForCurrentUser() {
+        val email = repo.currentAuthEmail()?.takeIf { it.isNotBlank() }
+            ?: _state.value.currentUser?.email.orEmpty()
+        val clean = FormatUtils.cleanEmail(email)
+        if (!FormatUtils.isValidEmail(clean)) {
+            showMessage(strings.invalidEmail, isError = true)
+            return
+        }
+        viewModelScope.launch {
+            _state.update { it.copy(isLoading = true) }
+            val res = repo.sendPasswordResetEmail(clean)
+            res.onSuccess {
+                val msg = if (_state.value.language == AppLanguage.HINDI) {
+                    "पासवर्ड रीसेट लिंक ($clean) पर भेजा गया है! Gmail इनबॉक्स/Spam देखें।"
+                } else {
+                    "Password reset link sent to $clean!"
+                }
+                _state.update { it.copy(isLoading = false, statusMessage = msg, isError = false) }
+            }.onFailure { err ->
+                _state.update {
+                    it.copy(
+                        isLoading = false,
+                        statusMessage = formatFirebaseError(err.message),
+                        isError = true
+                    )
+                }
+            }
+        }
+    }
+
+    fun refreshProfile() {
+        val uid = repo.currentFirebaseUid() ?: return
+        viewModelScope.launch {
+            _state.update { it.copy(isRefreshingProfile = true) }
+            val res = repo.refreshUserProfile(uid)
+            res.onSuccess { refreshed ->
+                val admin = refreshed.email.equals(PaymentConfig.ADMIN_EMAIL, ignoreCase = true)
+                prefs.setLastEmail(refreshed.email)
+                _state.update {
+                    it.copy(
+                        isRefreshingProfile = false,
+                        currentUser = refreshed,
+                        isAdmin = admin,
+                        lastEmail = refreshed.email,
+                        dbWarning = null,
+                        statusMessage = if (it.language == AppLanguage.HINDI) {
+                            "✓ प्रोफ़ाइल और बैलेंस लाइव सिंक हो गए!"
+                        } else {
+                            "✓ Profile & balance synced!"
+                        },
+                        isError = false
+                    )
+                }
+            }.onFailure { err ->
+                val raw = err.message.orEmpty()
+                if (raw.contains("USER_DISABLED", true) || raw.contains("no user record", true)) {
+                    logout()
+                    _state.update { it.copy(authError = formatFirebaseError(raw)) }
+                } else {
+                    _state.update {
+                        it.copy(
+                            isRefreshingProfile = false,
+                            dbWarning = formatFirebaseError(raw),
+                            statusMessage = formatFirebaseError(raw),
+                            isError = true
+                        )
+                    }
+                }
             }
         }
     }
@@ -171,12 +300,14 @@ class WalletViewModel(application: Application) : AndroidViewModel(application) 
         optionalPin: String
     ) {
         viewModelScope.launch {
-            _state.update { it.copy(isLoading = true, authError = null) }
+            _state.update { it.copy(isLoading = true, authError = null, authNotice = null) }
             val result = repo.registerWithFirebase(name, email, mobile, username, password)
             result.onSuccess { profile ->
                 if (FormatUtils.isValidPin(optionalPin)) {
                     prefs.setPin(optionalPin)
                 }
+                prefs.setLastEmail(profile.email)
+                hasReceivedUserSnapshot = false
                 val admin = profile.email.equals(PaymentConfig.ADMIN_EMAIL, ignoreCase = true)
                 _state.update {
                     it.copy(
@@ -186,6 +317,8 @@ class WalletViewModel(application: Application) : AndroidViewModel(application) 
                         isPinLocked = false,
                         currentUser = profile,
                         isAdmin = admin,
+                        lastEmail = profile.email,
+                        dbWarning = null,
                         authError = null
                     )
                 }
@@ -199,10 +332,13 @@ class WalletViewModel(application: Application) : AndroidViewModel(application) 
 
     fun signInFirebase(email: String, password: String) {
         viewModelScope.launch {
-            _state.update { it.copy(isLoading = true, authError = null) }
+            _state.update { it.copy(isLoading = true, authError = null, authNotice = null) }
             val result = repo.signInWithFirebase(email, password)
-            result.onSuccess { profile ->
-                val admin = profile.email.equals(PaymentConfig.ADMIN_EMAIL, ignoreCase = true)
+            result.onSuccess { (profile, warning) ->
+                prefs.setLastEmail(profile.email)
+                hasReceivedUserSnapshot = false
+                val admin = profile.email.equals(PaymentConfig.ADMIN_EMAIL, ignoreCase = true) ||
+                    repo.currentAuthEmail().equals(PaymentConfig.ADMIN_EMAIL, ignoreCase = true)
                 _state.update {
                     it.copy(
                         isLoading = false,
@@ -210,6 +346,8 @@ class WalletViewModel(application: Application) : AndroidViewModel(application) 
                         isPinLocked = false,
                         currentUser = profile,
                         isAdmin = admin,
+                        lastEmail = profile.email,
+                        dbWarning = warning?.let { w -> formatFirebaseError(w) },
                         authError = null
                     )
                 }
@@ -226,11 +364,14 @@ class WalletViewModel(application: Application) : AndroidViewModel(application) 
         txStreamJob?.cancel()
         myReqStreamJob?.cancel()
         adminReqStreamJob?.cancel()
+        hasReceivedUserSnapshot = false
         repo.signOut()
+        val keepEmail = prefs.getLastEmail()
         _state.update {
             WalletUiState(
                 language = it.language,
-                isPinEnabled = prefs.isPinEnabled()
+                isPinEnabled = prefs.isPinEnabled(),
+                lastEmail = keepEmail
             )
         }
     }
@@ -246,15 +387,44 @@ class WalletViewModel(application: Application) : AndroidViewModel(application) 
         }
 
         val reportDbError: (String) -> Unit = { err ->
-            _state.update { it.copy(statusMessage = "Firebase: $err", isError = true) }
+            val friendly = formatFirebaseError(err)
+            _state.update { it.copy(dbWarning = friendly) }
         }
 
         userStreamJob = viewModelScope.launch {
             repo.observeFirebaseUser(uid, onError = reportDbError).collect { profile ->
                 if (profile != null) {
-                    val admin = profile.email.equals(PaymentConfig.ADMIN_EMAIL, ignoreCase = true)
+                    val prev = _state.value.currentUser
+                    val admin = profile.email.equals(PaymentConfig.ADMIN_EMAIL, ignoreCase = true) ||
+                        repo.currentAuthEmail().equals(PaymentConfig.ADMIN_EMAIL, ignoreCase = true)
                     val wasAdmin = _state.value.isAdmin
-                    _state.update { it.copy(currentUser = profile, isAdmin = admin) }
+                    val changedByAdmin = hasReceivedUserSnapshot && prev != null && (
+                        prev.name != profile.name ||
+                            prev.mobile != profile.mobile ||
+                            prev.username != profile.username ||
+                            prev.email != profile.email ||
+                            prev.isBlocked != profile.isBlocked ||
+                            kotlin.math.abs(prev.balance - profile.balance) > 0.0001
+                        )
+                    hasReceivedUserSnapshot = true
+                    val updateToast = if (changedByAdmin) {
+                        if (_state.value.language == AppLanguage.HINDI) {
+                            "🔄 खाता विवरण/बैलेंस अपडेट हो गया!"
+                        } else {
+                            "🔄 Account details/balance updated!"
+                        }
+                    } else {
+                        null
+                    }
+                    _state.update {
+                        it.copy(
+                            currentUser = profile,
+                            isAdmin = admin,
+                            dbWarning = null,
+                            statusMessage = updateToast ?: it.statusMessage,
+                            isError = if (updateToast != null) false else it.isError
+                        )
+                    }
                     if (admin && !wasAdmin) {
                         attachAdminListener()
                     }
@@ -385,6 +555,10 @@ class WalletViewModel(application: Application) : AndroidViewModel(application) 
     fun submitBuyRequest(coins: Double, utrNumber: String, referenceId: String) {
         val user = _state.value.currentUser ?: return
         val rate = _state.value.rateInr
+        if (user.isBlocked) {
+            _state.update { it.copy(statusMessage = formatFirebaseError("USER_BLOCKED"), isError = true) }
+            return
+        }
         if (coins <= 0.0) {
             _state.update { it.copy(statusMessage = strings.invalidAmount, isError = true) }
             return
@@ -407,9 +581,10 @@ class WalletViewModel(application: Application) : AndroidViewModel(application) 
                 }
             }.onFailure { err ->
                 val msg = when {
+                    err.message?.contains("USER_BLOCKED") == true -> formatFirebaseError("USER_BLOCKED")
                     err.message?.contains("INVALID_UTR") == true -> strings.invalidUtr
                     err.message?.contains("INVALID_AMOUNT") == true -> strings.invalidAmount
-                    else -> err.message ?: "Request failed"
+                    else -> formatFirebaseError(err.message)
                 }
                 _state.update { it.copy(isLoading = false, statusMessage = msg, isError = true) }
             }
@@ -419,6 +594,10 @@ class WalletViewModel(application: Application) : AndroidViewModel(application) 
     fun submitSellRequest(coins: Double, userUpiId: String) {
         val user = _state.value.currentUser ?: return
         val rate = _state.value.rateInr
+        if (user.isBlocked) {
+            _state.update { it.copy(statusMessage = formatFirebaseError("USER_BLOCKED"), isError = true) }
+            return
+        }
         if (coins <= 0.0) {
             _state.update { it.copy(statusMessage = strings.invalidAmount, isError = true) }
             return
@@ -445,10 +624,11 @@ class WalletViewModel(application: Application) : AndroidViewModel(application) 
                 }
             }.onFailure { err ->
                 val msg = when {
+                    err.message?.contains("USER_BLOCKED") == true -> formatFirebaseError("USER_BLOCKED")
                     err.message?.contains("INSUFFICIENT") == true -> strings.insufficientBalance
                     err.message?.contains("INVALID_UPI") == true -> strings.invalidUpiId
                     err.message?.contains("INVALID_AMOUNT") == true -> strings.invalidAmount
-                    else -> err.message ?: "Request failed"
+                    else -> formatFirebaseError(err.message)
                 }
                 _state.update { it.copy(isLoading = false, statusMessage = msg, isError = true) }
             }
@@ -472,7 +652,7 @@ class WalletViewModel(application: Application) : AndroidViewModel(application) 
                 val msg = when {
                     err.message?.contains("ALREADY_PROCESSED") == true -> strings.alreadyProcessedMsg
                     err.message?.contains("INSUFFICIENT") == true -> strings.insufficientBalance
-                    else -> err.message ?: "Approval failed"
+                    else -> formatFirebaseError(err.message)
                 }
                 _state.update { it.copy(isLoading = false, statusMessage = msg, isError = true) }
             }
@@ -496,7 +676,7 @@ class WalletViewModel(application: Application) : AndroidViewModel(application) 
                 val msg = if (err.message?.contains("ALREADY_PROCESSED") == true) {
                     strings.alreadyProcessedMsg
                 } else {
-                    err.message ?: "Rejection failed"
+                    formatFirebaseError(err.message)
                 }
                 _state.update { it.copy(isLoading = false, statusMessage = msg, isError = true) }
             }
@@ -508,6 +688,10 @@ class WalletViewModel(application: Application) : AndroidViewModel(application) 
         val recipient = _state.value.resolvedRecipient
         val rate = _state.value.rateInr
 
+        if (sender.isBlocked) {
+            _state.update { it.copy(statusMessage = formatFirebaseError("USER_BLOCKED"), isError = true) }
+            return
+        }
         if (coins <= 0.0) {
             _state.update { it.copy(statusMessage = strings.invalidAmount, isError = true) }
             return
@@ -542,9 +726,10 @@ class WalletViewModel(application: Application) : AndroidViewModel(application) 
                 }
             }.onFailure { err ->
                 val msg = when {
+                    err.message?.contains("USER_BLOCKED") == true -> formatFirebaseError("USER_BLOCKED")
                     err.message?.contains("INSUFFICIENT") == true -> strings.insufficientBalance
                     err.message?.contains("SELF_TRANSFER") == true -> strings.cannotSendSelf
-                    else -> err.message ?: "Transfer failed"
+                    else -> formatFirebaseError(err.message)
                 }
                 _state.update { it.copy(isLoading = false, statusMessage = msg, isError = true) }
             }
@@ -555,18 +740,31 @@ class WalletViewModel(application: Application) : AndroidViewModel(application) 
         val m = raw.orEmpty()
         val isHi = _state.value.language == AppLanguage.HINDI
         return when {
+            m.contains("INVALID_APP_ID", true) ->
+                if (isHi) {
+                    "Firebase App ID कॉन्फ़िगरेशन एरर (INVALID_APP_ID)। कृपया नया v2.0 ऐप इस्तेमाल करें।"
+                } else {
+                    "Firebase App ID configuration error (INVALID_APP_ID). Please use v2.0 app."
+                }
             m.contains("CONFIGURATION_NOT_FOUND", true) ||
                 m.contains("OPERATION_NOT_ALLOWED", true) ->
                 strings.firebaseSetupHint
+            m.contains("permission denied", true) ->
+                if (isHi) {
+                    "Firebase Database रूल एरर (Permission Denied)। Firebase Console → Realtime Database → Rules में लेटेस्ट database.rules.json पब्लिश करें।"
+                } else {
+                    "Firebase Database Permission Denied. Publish the latest database.rules.json in Firebase Console."
+                }
             m.contains("incorrect, malformed", true) ||
                 m.contains("INVALID_LOGIN_CREDENTIALS", true) ||
                 m.contains("INVALID_PASSWORD", true) ||
                 m.contains("EMAIL_NOT_FOUND", true) ||
-                m.contains("USER_NOT_FOUND", true) ->
+                m.contains("USER_NOT_FOUND", true) ||
+                m.contains("no user record", true) ->
                 if (isHi) {
-                    "ईमेल या पासवर्ड गलत है, या यह अकाउंट Email/Password से नहीं बना है। नीचे 'पासवर्ड भूल गए / नया सेट करें' दबाएँ या 'नया खाता' बनाएँ।"
+                    "ईमेल या पासवर्ड गलत है! Gmail पासवर्ड नहीं, अपना Firebase पासवर्ड डालें। पासवर्ड भूल गए हों तो नीचे 'पासवर्ड भूल गए / नया सेट करें' दबाएँ।"
                 } else {
-                    "Incorrect email or password, or account not linked with Email/Password. Tap 'Forgot / Set Password' or create a new account."
+                    "Incorrect email or password! Use your Firebase password (not Gmail password), or tap 'Forgot / Set Password'."
                 }
             m.contains("EMAIL_ALREADY_IN_USE", true) ||
                 m.contains("already in use", true) ->
@@ -575,10 +773,10 @@ class WalletViewModel(application: Application) : AndroidViewModel(application) 
                 } else {
                     "This email is already registered! Switch to Sign In or reset your password."
                 }
-            m.contains("USER_DISABLED", true) ->
+            m.contains("USER_DISABLED", true) || m.contains("user-disabled", true) ->
                 if (isHi) "यह अकाउंट एडमिन द्वारा बंद (disabled) किया गया है।" else "This account has been disabled."
             m.contains("USER_BLOCKED", true) ->
-                if (isHi) "आपका अकाउंट एडमिन द्वारा ब्लॉक किया गया है।" else "Your account has been blocked by Admin."
+                if (isHi) "आपका अकाउंट एडमिन द्वारा ब्लॉक किया गया है। Buy/Sell/Transfer बंद है।" else "Your account has been blocked by Admin. Buy/Sell/Transfer is disabled."
             m.contains("WEAK_PASSWORD", true) ->
                 strings.passwordTooShort
             m.contains("INVALID_EMAIL", true) || m.contains("badly formatted", true) ->
@@ -587,7 +785,7 @@ class WalletViewModel(application: Application) : AndroidViewModel(application) 
                 if (isHi) "बहुत बार गलत प्रयास हुए। कृपया थोड़ी देर बाद कोशिश करें या पासवर्ड रीसेट करें।" else "Too many attempts. Try again later or reset password."
             m.contains("network", true) ->
                 if (isHi) "इंटरनेट कनेक्शन चेक करें और दोबारा कोशिश करें।" else "Check your internet connection and try again."
-            else -> m.ifBlank { if (isHi) "लॉगिन विफल हुआ।" else "Authentication failed" }
+            else -> m.ifBlank { if (isHi) "अनुरोध विफल हुआ।" else "Request failed" }
         }
     }
 }

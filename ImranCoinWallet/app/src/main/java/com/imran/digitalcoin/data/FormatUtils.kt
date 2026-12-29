@@ -135,8 +135,13 @@ object FormatUtils {
         return mobile.length == 10 && mobile.all { it.isDigit() }
     }
 
+    fun cleanEmail(raw: String): String {
+        return raw.trim().replace(Regex("\\s+"), "").lowercase(Locale.US)
+    }
+
     fun isValidEmail(email: String): Boolean {
-        return email.contains("@") && email.contains(".") && email.length >= 5
+        val cleaned = cleanEmail(email)
+        return cleaned.matches(Regex("^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$"))
     }
 
     fun isValidPin(pin: String): Boolean {

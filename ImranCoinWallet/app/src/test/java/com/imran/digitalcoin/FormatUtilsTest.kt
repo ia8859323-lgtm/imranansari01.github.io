@@ -19,8 +19,13 @@ class FormatUtilsTest {
         assertFalse(FormatUtils.isValidMobile("98765"))
         assertFalse(FormatUtils.isValidMobile("98765abcde"))
 
+        assertEquals("imran@digicoin.app", FormatUtils.cleanEmail("  Imran@DigiCoin.app  "))
+        assertEquals("user@gmail.com", FormatUtils.cleanEmail("user @gmail.com "))
         assertTrue(FormatUtils.isValidEmail("imran@digicoin.app"))
+        assertTrue(FormatUtils.isValidEmail("  Test.User+1@gmail.com "))
         assertFalse(FormatUtils.isValidEmail("notanemail"))
+        assertFalse(FormatUtils.isValidEmail("bad@domain"))
+        assertFalse(FormatUtils.isValidEmail("@gmail.com"))
 
         assertTrue(FormatUtils.isValidPin("1247"))
         assertFalse(FormatUtils.isValidPin("12"))

@@ -62,6 +62,8 @@ class MainActivity : ComponentActivity() {
                                 isLoading = state.isLoading,
                                 authError = state.authError,
                                 authNotice = state.authNotice,
+                                lastEmail = state.lastEmail,
+                                onClearAuthMessages = { viewModel.clearAuthMessages() },
                                 onToggleLanguage = { viewModel.toggleLanguage() },
                                 onRegisterFirebase = { name, email, mobile, username, pass, pin ->
                                     viewModel.registerFirebase(name, email, mobile, username, pass, pin)

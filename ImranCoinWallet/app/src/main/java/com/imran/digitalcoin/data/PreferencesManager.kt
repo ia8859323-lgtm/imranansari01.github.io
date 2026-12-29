@@ -47,6 +47,14 @@ class PreferencesManager(context: Context) {
             .apply()
     }
 
+    fun getLastEmail(): String {
+        return prefs.getString(KEY_LAST_EMAIL, "").orEmpty()
+    }
+
+    fun setLastEmail(email: String) {
+        prefs.edit().putString(KEY_LAST_EMAIL, FormatUtils.cleanEmail(email)).apply()
+    }
+
     private fun hashPin(pin: String, salt: ByteArray): String {
         val digest = MessageDigest.getInstance("SHA-256")
         digest.update(salt)
@@ -59,5 +67,6 @@ class PreferencesManager(context: Context) {
         private const val KEY_LANGUAGE = "lang"
         private const val KEY_PIN_SALT = "pin_salt"
         private const val KEY_PIN_HASH = "pin_hash"
+        private const val KEY_LAST_EMAIL = "last_email"
     }
 }
