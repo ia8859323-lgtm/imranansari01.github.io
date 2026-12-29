@@ -8,6 +8,7 @@ import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.imran.jarvis.ai.GeminiBrainClient
 import com.imran.jarvis.core.ActionLogEntry
 import com.imran.jarvis.core.ChatMessage
 import com.imran.jarvis.core.GeminiModel
@@ -29,6 +30,10 @@ data class JarvisUiState(
     val activeTab: JarvisTab = JarvisTab.ASSISTANT,
     val orbState: OrbState = OrbState.IDLE,
     val isAgentRunning: Boolean = false,
+    val isHandsFreeEnabled: Boolean = false,
+    val isWakeWordRequired: Boolean = true,
+    val isAutoVerifyEnabled: Boolean = true,
+    val activePlan: String = "",
     val currentStep: Int = 0,
     val maxSteps: Int = JarvisAgentExecutor.MAX_STEPS,
     val statusText: String = "बोलने के लिए ऑर्ब दबाएँ",
@@ -38,6 +43,8 @@ data class JarvisUiState(
     val actionLogs: List<ActionLogEntry> = emptyList(),
     val geminiApiKey: String = "",
     val selectedModel: GeminiModel = GeminiModel.HELIUM,
+    val isTestingApi: Boolean = false,
+    val apiTestResult: String? = null,
     val isHindiVoice: Boolean = true,
     val isTtsEnabled: Boolean = true,
     val isVisionEnabled: Boolean = true,
@@ -60,7 +67,10 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
             isTtsEnabled = prefs.isTtsEnabled(),
             isVisionEnabled = prefs.isVisionEnabled(),
             isPointerArrowEnabled = prefs.isPointerArrowEnabled(),
-            isConfirmBeforePost = prefs.isConfirmBeforePost()
+            isConfirmBeforePost = prefs.isConfirmBeforePost(),
+            isHandsFreeEnabled = prefs.isHandsFreeEnabled(),
+            isWakeWordRequired = prefs.isWakeWordRequired(),
+            isAutoVerifyEnabled = prefs.isAutoVerifyEnabled()
         )
     )
     val state: StateFlow<JarvisUiState> = _state.asStateFlow()
@@ -73,6 +83,7 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
                     it.copy(
                         orbState = if (it.orbState == OrbState.LISTENING) OrbState.LISTENING else live.orbState,
                         isAgentRunning = live.isRunning,
+                        activePlan = live.activePlan,
                         currentStep = live.currentStep,
                         maxSteps = live.maxSteps,
                         statusText = live.statusText,
@@ -99,16 +110,38 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
 
     fun saveGeminiKey(key: String) {
         prefs.setGeminiApiKey(key)
-        _state.update { it.copy(geminiApiKey = key.trim()) }
+        _state.update { it.copy(geminiApiKey = key.trim(), apiTestResult = null) }
         showToast(
             if (key.isBlank()) "Gemini Key हटा दी गई — Offline मोड चालू।"
-            else "✓ ${_state.value.selectedModel.displayName} (Interactions API) सक्रिय!"
+            else "✓ ${_state.value.selectedModel.displayName} (v1/interactions) सेव!"
         )
+    }
+
+    fun testGeminiConnection() {
+        val key = _state.value.geminiApiKey
+        val model = _state.value.selectedModel
+        if (key.isBlank()) {
+            showToast("पहले अपनी Gemini API Key पेस्ट करके सेव करें।", true)
+            return
+        }
+        _state.update { it.copy(isTestingApi = true, apiTestResult = "जाँच हो रही है...") }
+        viewModelScope.launch {
+            GeminiBrainClient.testConnection(key, model)
+                .onSuccess { msg ->
+                    _state.update { it.copy(isTestingApi = false, apiTestResult = msg) }
+                    showToast(msg)
+                }
+                .onFailure { err ->
+                    val msg = "✕ ${err.message ?: "कनेक्शन विफल"}"
+                    _state.update { it.copy(isTestingApi = false, apiTestResult = msg) }
+                    showToast(msg, true)
+                }
+        }
     }
 
     fun setSelectedModel(model: GeminiModel) {
         prefs.setSelectedModel(model)
-        _state.update { it.copy(selectedModel = model) }
+        _state.update { it.copy(selectedModel = model, apiTestResult = null) }
         showToast("✓ मॉडल बदला गया: ${model.displayName}")
     }
 
@@ -137,7 +170,7 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
         _state.update { it.copy(isPointerArrowEnabled = enabled) }
         if (enabled) {
             JarvisPointerOverlay.ensureAttached(getApplication())
-            showToast("✓ एनिमेटेड सायन पॉइंटर ऐरो चालू!")
+            showToast("✓ 120Hz पॉइंटर ऐरो चालू!")
         } else {
             JarvisPointerOverlay.detach()
             showToast("पॉइंटर ऐरो बंद।")
@@ -147,6 +180,25 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
     fun setConfirmBeforePost(enabled: Boolean) {
         prefs.setConfirmBeforePost(enabled)
         _state.update { it.copy(isConfirmBeforePost = enabled) }
+    }
+
+    fun setWakeWordRequired(enabled: Boolean) {
+        prefs.setWakeWordRequired(enabled)
+        _state.update { it.copy(isWakeWordRequired = enabled) }
+        showToast(
+            if (enabled) "✓ अब सिर्फ़ 'जार्विस' बोलने पर जवाब देगा।"
+            else "⚠️ Wake-Word बंद — हर आवाज़ पर एक्शन लेगा।"
+        )
+    }
+
+    fun setAutoVerifyEnabled(enabled: Boolean) {
+        prefs.setAutoVerifyEnabled(enabled)
+        _state.update { it.copy(isAutoVerifyEnabled = enabled) }
+    }
+
+    fun syncHandsFreePref(enabled: Boolean) {
+        prefs.setHandsFreeEnabled(enabled)
+        _state.update { it.copy(isHandsFreeEnabled = enabled) }
     }
 
     fun respondConfirmation(approved: Boolean) {
@@ -235,8 +287,7 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun executeDirectAction(action: JarvisAction, label: String) {
-        val report = JarvisAgentExecutor.runDirectAction(getApplication(), action, label)
-        showToast(report.detail, !report.success)
+        JarvisAgentExecutor.runDirectAction(getApplication(), action, label)
     }
 
     override fun onCleared() {

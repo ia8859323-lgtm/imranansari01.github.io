@@ -66,9 +66,25 @@ sealed interface JarvisAction {
     data object TimeAndDate : JarvisAction
     data class GlobalNav(val nav: GlobalNavAction) : JarvisAction
     data class Scroll(val direction: String) : JarvisAction // "up", "down", "left", "right"
+    data class SwipeCoords(
+        val x1: Float,
+        val y1: Float,
+        val x2: Float,
+        val y2: Float,
+        val normalized: Boolean = true,
+        val label: String = ""
+    ) : JarvisAction
     data class TapText(val targetText: String) : JarvisAction
     data class TapElement(val elementId: Int, val label: String = "") : JarvisAction
     data class TapAt(val x: Float, val y: Float, val normalized: Boolean = false, val label: String = "") : JarvisAction
+    data class DoubleTapAt(val x: Float, val y: Float, val normalized: Boolean = true, val label: String = "") : JarvisAction
+    data class LongPressAt(
+        val x: Float,
+        val y: Float,
+        val normalized: Boolean = true,
+        val durationMs: Long = 650L,
+        val label: String = ""
+    ) : JarvisAction
     data class TypeText(val text: String) : JarvisAction
     data object PressEnter : JarvisAction
     data class WaitMs(val durationMs: Long) : JarvisAction
@@ -89,7 +105,11 @@ data class ScreenNode(
     val editable: Boolean,
     val scrollable: Boolean,
     val checked: Boolean = false,
-    val focused: Boolean = false
+    val focused: Boolean = false,
+    val left: Int = 0,
+    val top: Int = 0,
+    val right: Int = 0,
+    val bottom: Int = 0
 ) {
     fun bestLabel(): String = when {
         text.isNotBlank() -> text
@@ -106,7 +126,13 @@ data class ScreenSnapshot(
     val isProtected: Boolean,
     val nodes: List<ScreenNode>
 ) {
-    fun toCompactPrompt(maxNodes: Int = 75): String {
+    /** Compact fingerprint used to auto-verify whether a tap/scroll actually changed the screen. */
+    fun signature(): String {
+        val sample = nodes.take(18).joinToString("|") { "${it.text.take(10)}:${it.contentDesc.take(10)}@${it.cy / 40}" }
+        return "$packageName#${nodes.size}#$sample"
+    }
+
+    fun toCompactPrompt(maxNodes: Int = 90): String {
         if (isProtected) return "[PROTECTED_BANKING_OR_PAYMENT_SCREEN: DO NOT INTERACT]"
         if (nodes.isEmpty()) return "App: $packageName (${screenWidth}x${screenHeight})\nNo readable UI nodes (rely on screenshot if available)."
         val sb = StringBuilder()
@@ -161,5 +187,6 @@ data class BrainResult(
     val done: Boolean = true,
     val needsConfirmation: Boolean = false,
     val confirmPrompt: String = "",
-    val modelUsed: String = ""
+    val modelUsed: String = "",
+    val plan: String = ""
 )

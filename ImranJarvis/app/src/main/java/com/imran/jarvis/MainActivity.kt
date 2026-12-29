@@ -122,6 +122,7 @@ private fun JarvisApp(viewModel: JarvisViewModel) {
     val state by viewModel.state.collectAsState()
     val isA11yOn by JarvisAccessibilityService.isConnected.collectAsState()
     val isOverlayOn by JarvisOverlayService.isRunning.collectAsState()
+    val isHandsFreeLive by JarvisOverlayService.isHandsFree.collectAsState()
     val context = LocalContext.current
     val activity = context as? Activity
     val snackbarHostState = remember { SnackbarHostState() }
@@ -150,6 +151,7 @@ private fun JarvisApp(viewModel: JarvisViewModel) {
 
     fun toggleOverlay(enable: Boolean) {
         if (!enable) {
+            viewModel.syncHandsFreePref(false)
             context.startService(
                 Intent(context, JarvisOverlayService::class.java).apply { action = JarvisOverlayService.ACTION_STOP }
             )
@@ -171,7 +173,46 @@ private fun JarvisApp(viewModel: JarvisViewModel) {
             context,
             Intent(context, JarvisOverlayService::class.java).apply { action = JarvisOverlayService.ACTION_START }
         )
-        viewModel.showToast("✓ फ़्लोटिंग Jarvis Mini-HUD + पॉइंटर ऐरो चालू!")
+        viewModel.showToast("✓ फ़्लोटिंग Jarvis Mini-HUD + 120Hz ऐरो चालू!")
+    }
+
+    fun toggleHandsFree(enable: Boolean) {
+        if (!enable) {
+            viewModel.syncHandsFreePref(false)
+            if (isOverlayOn) {
+                context.startService(
+                    Intent(context, JarvisOverlayService::class.java).apply { action = JarvisOverlayService.ACTION_HANDS_FREE_OFF }
+                )
+            }
+            viewModel.showToast("लाइव हैंड्स-फ्री मोड बंद।")
+            return
+        }
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            if (activity != null) {
+                ActivityCompat.requestPermissions(activity, arrayOf(Manifest.permission.RECORD_AUDIO), 303)
+            }
+            viewModel.showToast("लाइव सुनने के लिए पहले माइक अनुमति दें।", true)
+            return
+        }
+        if (!Settings.canDrawOverlays(context)) {
+            context.startActivity(
+                Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}"))
+            )
+            viewModel.showToast("बैकग्राउंड में सुनने के लिए 'Display over other apps' चालू करें।", true)
+            return
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            activity != null &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            ActivityCompat.requestPermissions(activity, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 302)
+        }
+        viewModel.syncHandsFreePref(true)
+        ContextCompat.startForegroundService(
+            context,
+            Intent(context, JarvisOverlayService::class.java).apply { action = JarvisOverlayService.ACTION_HANDS_FREE_ON }
+        )
+        viewModel.showToast("✓ LIVE हैंड्स-फ्री चालू! अब सिर्फ़ 'जार्विस' बोलिए।")
     }
 
     Scaffold(
@@ -201,8 +242,8 @@ private fun JarvisApp(viewModel: JarvisViewModel) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text("IMRAN JARVIS AI", color = TextHi, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
                             Text(
-                                text = "v${BuildConfig.VERSION_NAME} • ${if (isA11yOn) "Screen Vision ON" else "Basic Control"}",
-                                color = if (isA11yOn) OkEmerald else ArcBlue,
+                                text = "v${BuildConfig.VERSION_NAME} • ${if (isHandsFreeLive) "LIVE MIC ON" else if (isA11yOn) "Screen Vision ON" else "Basic Control"}",
+                                color = if (isHandsFreeLive || isA11yOn) OkEmerald else ArcBlue,
                                 fontSize = 10.sp
                             )
                         }
@@ -264,6 +305,8 @@ private fun JarvisApp(viewModel: JarvisViewModel) {
                 when (tab) {
                     JarvisTab.ASSISTANT -> AssistantTab(
                         state = state,
+                        isHandsFreeLive = isHandsFreeLive,
+                        onToggleHandsFree = { toggleHandsFree(it) },
                         onMicToggle = { toggleMic() },
                         onSendText = { viewModel.submitCommand(it) },
                         onCancelTask = { viewModel.cancelActiveTask() },
@@ -276,6 +319,7 @@ private fun JarvisApp(viewModel: JarvisViewModel) {
                         onToggleOverlay = { toggleOverlay(it) },
                         onToggleVision = { viewModel.setVisionEnabled(it) },
                         onTogglePointerArrow = { viewModel.setPointerArrowEnabled(it) },
+                        onToggleAutoVerify = { viewModel.setAutoVerifyEnabled(it) },
                         onOpenAccessibility = {
                             context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                         },
@@ -284,7 +328,9 @@ private fun JarvisApp(viewModel: JarvisViewModel) {
                     JarvisTab.BRAIN -> BrainTab(
                         state = state,
                         onSaveKey = { viewModel.saveGeminiKey(it) },
+                        onTestApi = { viewModel.testGeminiConnection() },
                         onSelectModel = { viewModel.setSelectedModel(it) },
+                        onSetWakeWord = { viewModel.setWakeWordRequired(it) },
                         onSetHindi = { viewModel.setHindiVoice(it) },
                         onSetTts = { viewModel.setTtsEnabled(it) },
                         onClearHistory = { viewModel.clearHistory() }

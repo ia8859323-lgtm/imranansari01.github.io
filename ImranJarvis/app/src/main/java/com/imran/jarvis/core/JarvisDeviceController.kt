@@ -31,7 +31,7 @@ class JarvisDeviceController(private val context: Context) {
 
     private var torchEnabledState = false
 
-    fun execute(action: JarvisAction): ExecutionReport {
+    suspend fun executeAsync(action: JarvisAction): ExecutionReport {
         return try {
             when (action) {
                 is JarvisAction.OpenApp -> openApp(action.appQuery)
@@ -49,11 +49,20 @@ class JarvisDeviceController(private val context: Context) {
                 JarvisAction.DeviceStatus -> readDeviceStatus()
                 JarvisAction.TimeAndDate -> readTimeDate()
                 is JarvisAction.GlobalNav -> execAccessibility { it.performNav(action.nav) }
-                is JarvisAction.Scroll -> execAccessibility { it.performScroll(action.direction) }
-                is JarvisAction.TapText -> execAccessibility { it.tapByText(action.targetText) }
-                is JarvisAction.TapElement -> execAccessibility { it.tapElement(action.elementId, action.label) }
-                is JarvisAction.TapAt -> execAccessibility { it.tapAt(action.x, action.y, action.normalized, action.label) }
-                is JarvisAction.TypeText -> execAccessibility { it.typeText(action.text) }
+                is JarvisAction.Scroll -> execAccessibilitySuspend { it.performScrollSmart(action.direction) }
+                is JarvisAction.SwipeCoords -> execAccessibilitySuspend {
+                    it.swipeCoords(action.x1, action.y1, action.x2, action.y2, action.normalized, action.label.ifBlank { "Swipe" })
+                }
+                is JarvisAction.TapText -> execAccessibilitySuspend { it.tapByTextSmart(action.targetText) }
+                is JarvisAction.TapElement -> execAccessibilitySuspend { it.tapElementSmart(action.elementId, action.label) }
+                is JarvisAction.TapAt -> execAccessibilitySuspend { it.tapAtSmart(action.x, action.y, action.normalized, action.label) }
+                is JarvisAction.DoubleTapAt -> execAccessibilitySuspend {
+                    it.doubleTapAtSmart(action.x, action.y, action.normalized, action.label.ifBlank { "Double Tap" })
+                }
+                is JarvisAction.LongPressAt -> execAccessibilitySuspend {
+                    it.longPressAtSmart(action.x, action.y, action.normalized, action.durationMs, action.label.ifBlank { "Hold" })
+                }
+                is JarvisAction.TypeText -> execAccessibilitySuspend { it.typeTextSmart(action.text) }
                 JarvisAction.PressEnter -> execAccessibility { it.pressEnterOnFocused() }
                 is JarvisAction.WaitMs -> ExecutionReport(true, "${action.durationMs}ms इंतज़ार किया")
                 JarvisAction.ReadScreen -> readScreenAloud()
@@ -262,6 +271,17 @@ class JarvisDeviceController(private val context: Context) {
     }
 
     private fun execAccessibility(block: (JarvisAccessibilityService) -> Pair<Boolean, String>): ExecutionReport {
+        val svc = JarvisAccessibilityService.instance
+            ?: return ExecutionReport(
+                false,
+                "पहले 'ऑटोमेशन' टैब में Imran Jarvis Screen Operator (Accessibility) चालू करें।",
+                "कृपया पहले एक्सेसिबिलिटी सर्विस चालू करें।"
+            )
+        val (ok, detail) = block(svc)
+        return ExecutionReport(ok, detail)
+    }
+
+    private suspend fun execAccessibilitySuspend(block: suspend (JarvisAccessibilityService) -> Pair<Boolean, String>): ExecutionReport {
         val svc = JarvisAccessibilityService.instance
             ?: return ExecutionReport(
                 false,

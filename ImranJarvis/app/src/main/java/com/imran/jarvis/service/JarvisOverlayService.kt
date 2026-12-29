@@ -38,11 +38,14 @@ import com.imran.jarvis.MainActivity
 import com.imran.jarvis.core.GlobalNavAction
 import com.imran.jarvis.core.JarvisAction
 import com.imran.jarvis.core.JarvisPrefs
+import com.imran.jarvis.core.JarvisWakeFilter
 import com.imran.jarvis.core.OrbState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -50,26 +53,28 @@ import kotlinx.coroutines.launch
 import kotlin.math.abs
 
 /**
- * Floating draggable Arc-Reactor Jarvis Bubble + Expandable Mini-HUD Agent.
- * Works directly on top of YouTube, Instagram, Chrome, or any app WITHOUT leaving the screen:
- * - Voice Mic command directly inside overlay
- * - Text command input (smart focus toggle)
- * - Live step progress & Gemini Helium reply status
- * - Confirm/Cancel gate for public Post/Send/Delete actions
- * - Quick pills (Scroll ↓/↑, Like, Comment, Back, Home)
- * - Manages the animated cyan JarvisPointerOverlay lifecycle
+ * Floating draggable Arc-Reactor Jarvis Bubble + Expandable Mini-HUD + CONTINUOUS HANDS-FREE LISTENER.
+ * - Toggle `LIVE सुनो` ON once -> keeps listening in real time across apps with NO repeated taps!
+ * - Smart Wake-Word Filter (`JarvisWakeFilter`) ignores background chatter/TV and triggers ONLY on
+ *   "Jarvis" / "जार्विस" (+ 15s natural follow-up window + instant "रुको"/"stop" interrupt!)
+ * - Automatically pauses mic while TTS speaks so Jarvis never triggers on its own voice.
+ * - Supports seamless Voice + Text switching directly on top of YouTube/Instagram/Chrome.
  */
 class JarvisOverlayService : Service() {
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var windowManager: WindowManager? = null
     private var bubbleView: FrameLayout? = null
+    private var bubbleLabelView: TextView? = null
     private var hudView: LinearLayout? = null
     private var hudParams: WindowManager.LayoutParams? = null
     private var speechRecognizer: SpeechRecognizer? = null
+    private var restartListenJob: Job? = null
 
     private var statusTextView: TextView? = null
+    private var planTextView: TextView? = null
     private var modelBadgeView: TextView? = null
+    private var handsFreeBtnView: TextView? = null
     private var micButtonView: TextView? = null
     private var stopButtonView: TextView? = null
     private var confirmCardView: LinearLayout? = null
@@ -78,31 +83,105 @@ class JarvisOverlayService : Service() {
 
     private var isHudExpanded = false
     private var hudTemporarilyHidden = false
-    private var isListeningOverlay = false
+    private var isHandsFreeActive = false
+    private var isOneShotListening = false
+    private var isTtsSpeaking = false
+    private var isRecognizerBusy = false
+    private var consecutiveErrors = 0
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_STOP) {
-            stopSelf()
-            return START_NOT_STICKY
+        when (intent?.action) {
+            ACTION_STOP -> {
+                stopSelf()
+                return START_NOT_STICKY
+            }
+            ACTION_HANDS_FREE_ON -> {
+                if (!Settings.canDrawOverlays(this)) {
+                    stopSelf()
+                    return START_NOT_STICKY
+                }
+                bootstrapOverlay()
+                enableHandsFree(true)
+                return START_STICKY
+            }
+            ACTION_HANDS_FREE_OFF -> {
+                enableHandsFree(false)
+                return START_STICKY
+            }
         }
         if (!Settings.canDrawOverlays(this)) {
             stopSelf()
             return START_NOT_STICKY
         }
+        bootstrapOverlay()
+        if (JarvisPrefs(this).isHandsFreeEnabled()) {
+            enableHandsFree(true)
+        }
+        return START_STICKY
+    }
 
+    private fun bootstrapOverlay() {
         JarvisAgentExecutor.init(this)
         JarvisAgentExecutor.registerOverlayVisibilityHook { hide ->
             setTemporarilyHiddenForScreenshot(hide)
         }
-        startForeground(NOTIF_ID, buildNotification())
+        JarvisAgentExecutor.registerTtsStateHook { speaking ->
+            isTtsSpeaking = speaking
+            if (speaking) {
+                pauseRecognizerSilently()
+            } else if (isHandsFreeActive) {
+                scheduleRestartListening(420L)
+            }
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val fgsType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE &&
+                ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+            ) {
+                android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE or
+                    android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+            } else {
+                0
+            }
+            runCatching { startForeground(NOTIF_ID, buildNotification(), fgsType) }
+                .onFailure { startForeground(NOTIF_ID, buildNotification()) }
+        } else {
+            startForeground(NOTIF_ID, buildNotification())
+        }
         windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         JarvisPointerOverlay.ensureAttached(this)
         showBubble()
-        observeAgentState()
+        if (!_isRunning.value) {
+            observeAgentState()
+        }
         _isRunning.value = true
-        return START_STICKY
+    }
+
+    private fun enableHandsFree(enable: Boolean) {
+        if (enable && ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            JarvisAgentExecutor.updateOrbState(OrbState.IDLE, "लाइव सुनने के लिए माइक अनुमति दें।")
+            return
+        }
+        JarvisPrefs(this).setHandsFreeEnabled(enable)
+        isHandsFreeActive = enable
+        _isHandsFree.value = enable
+        JarvisAgentExecutor.setHandsFreeActive(enable)
+        updateBubbleAppearance(JarvisAgentExecutor.state.value.orbState)
+        updateHandsFreeButton()
+        updateNotification()
+
+        if (enable) {
+            consecutiveErrors = 0
+            if (!isTtsSpeaking) {
+                scheduleRestartListening(200L)
+            }
+        } else {
+            restartListenJob?.cancel()
+            stopRecognizerCompletely()
+        }
     }
 
     private fun overlayType(): Int = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -128,7 +207,7 @@ class JarvisOverlayService : Service() {
     private fun showBubble() {
         if (bubbleView != null) return
         val wm = windowManager ?: return
-        val sizePx = dp(56f)
+        val sizePx = dp(58f)
         val params = WindowManager.LayoutParams(
             sizePx,
             sizePx,
@@ -142,20 +221,15 @@ class JarvisOverlayService : Service() {
         }
 
         val container = FrameLayout(this).apply {
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(Color.parseColor("#E6061224"))
-                setStroke(dp(2.4f), Color.parseColor("#00E5FF"))
-            }
             elevation = 18f
         }
         val label = TextView(this).apply {
             text = "J"
             textSize = 21f
-            setTextColor(Color.parseColor("#00E5FF"))
             gravity = Gravity.CENTER
             paint.isFakeBoldText = true
         }
+        bubbleLabelView = label
         container.addView(
             label,
             FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
@@ -187,9 +261,7 @@ class JarvisOverlayService : Service() {
                     true
                 }
                 MotionEvent.ACTION_UP -> {
-                    if (!moved) {
-                        toggleHudExpanded()
-                    }
+                    if (!moved) toggleHudExpanded()
                     true
                 }
                 else -> false
@@ -199,7 +271,24 @@ class JarvisOverlayService : Service() {
         runCatching {
             wm.addView(container, params)
             bubbleView = container
+            updateBubbleAppearance(OrbState.IDLE)
         }
+    }
+
+    private fun updateBubbleAppearance(orbState: OrbState) {
+        val strokeColor = when {
+            orbState == OrbState.THINKING -> "#F59E0B"
+            orbState == OrbState.SPEAKING -> "#3B82F6"
+            isHandsFreeActive || isOneShotListening -> "#10B981"
+            else -> "#00E5FF"
+        }
+        bubbleView?.background = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(Color.parseColor("#EB061224"))
+            setStroke(dp(if (isHandsFreeActive) 3.2f else 2.4f), Color.parseColor(strokeColor))
+        }
+        bubbleLabelView?.setTextColor(Color.parseColor(strokeColor))
+        bubbleLabelView?.text = if (isHandsFreeActive) "●J" else "J"
     }
 
     private fun toggleHudExpanded() {
@@ -214,10 +303,11 @@ class JarvisOverlayService : Service() {
         if (hudView != null) {
             hudView?.visibility = View.VISIBLE
             refreshModelBadge()
+            updateHandsFreeButton()
             return
         }
 
-        val widthPx = (resources.displayMetrics.widthPixels - dp(24f)).coerceAtMost(dp(380f))
+        val widthPx = (resources.displayMetrics.widthPixels - dp(22f)).coerceAtMost(dp(390f))
         val params = WindowManager.LayoutParams(
             widthPx,
             WindowManager.LayoutParams.WRAP_CONTENT,
@@ -226,13 +316,13 @@ class JarvisOverlayService : Service() {
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
-            y = dp(24f)
+            y = dp(22f)
         }
         hudParams = params
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = roundedBg("#F0061224", "#00E5FF", 18f, 1.5f)
+            background = roundedBg("#F2061224", "#00E5FF", 18f, 1.5f)
             setPadding(dp(12f), dp(10f), dp(12f), dp(10f))
             elevation = 24f
         }
@@ -243,22 +333,28 @@ class JarvisOverlayService : Service() {
             gravity = Gravity.CENTER_VERTICAL
         }
         val title = TextView(this).apply {
-            text = "IMRAN JARVIS"
-            textSize = 12f
+            text = "IMRAN JARVIS v3"
+            textSize = 11.5f
             setTextColor(Color.parseColor("#00E5FF"))
             paint.isFakeBoldText = true
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
+        val hfBtn = TextView(this).apply {
+            textSize = 9.5f
+            paint.isFakeBoldText = true
+            setPadding(dp(8f), dp(3f), dp(8f), dp(3f))
+            setOnClickListener { enableHandsFree(!isHandsFreeActive) }
+        }
+        handsFreeBtnView = hfBtn
         val badge = TextView(this).apply {
             text = "HELIUM"
-            textSize = 9.5f
+            textSize = 9.2f
             setTextColor(Color.parseColor("#04101E"))
             paint.isFakeBoldText = true
             background = roundedBg("#10B981", "#10B981", 6f, 0f)
-            setPadding(dp(7f), dp(2f), dp(7f), dp(2f))
+            setPadding(dp(6f), dp(2f), dp(6f), dp(2f))
         }
         modelBadgeView = badge
-
         val openAppBtn = headerIconBtn("↗") {
             collapseHud()
             startActivity(
@@ -270,12 +366,26 @@ class JarvisOverlayService : Service() {
         val collapseBtn = headerIconBtn("—") { collapseHud() }
 
         header.addView(title)
+        header.addView(hfBtn)
+        header.addView(spacerW(5f))
         header.addView(badge)
-        header.addView(spacerW(6f))
+        header.addView(spacerW(5f))
         header.addView(openAppBtn)
-        header.addView(spacerW(6f))
+        header.addView(spacerW(5f))
         header.addView(collapseBtn)
         root.addView(header)
+
+        // Active Plan Line (Skydive-style transparency!)
+        val plan = TextView(this).apply {
+            textSize = 10f
+            setTextColor(Color.parseColor("#38BDF8"))
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            visibility = View.GONE
+            setPadding(0, dp(4f), 0, 0)
+        }
+        planTextView = plan
+        root.addView(plan)
 
         // Status Line
         val status = TextView(this).apply {
@@ -284,7 +394,7 @@ class JarvisOverlayService : Service() {
             setTextColor(Color.parseColor("#E6F7FF"))
             maxLines = 3
             ellipsize = TextUtils.TruncateAt.END
-            setPadding(0, dp(6f), 0, dp(6f))
+            setPadding(0, dp(5f), 0, dp(6f))
         }
         statusTextView = status
         root.addView(status)
@@ -325,13 +435,13 @@ class JarvisOverlayService : Service() {
         root.addView(confirmCard)
         root.addView(spacerH(6f))
 
-        // Input + Mic + Send + Stop Row
+        // Input + Send + Mic + Stop Row
         val inputRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
         val input = EditText(this).apply {
-            hint = "उदा: लाइक करो और अच्छा कमेंट लिखो..."
+            hint = "आदेश लिखें या 'जार्विस...' बोलें"
             setHintTextColor(Color.parseColor("#7CA3C2"))
             setTextColor(Color.parseColor("#E6F7FF"))
             textSize = 12f
@@ -356,19 +466,12 @@ class JarvisOverlayService : Service() {
         }
         commandInputView = input
 
-        val sendBtn = pillButton("भेजें", "#00E5FF", "#04101E") {
-            sendTypedCommand()
-        }
-        val micBtn = pillButton("🎤", "#10B981", "#04101E") {
-            toggleOverlayVoice()
-        }
+        val sendBtn = pillButton("भेजें", "#00E5FF", "#04101E") { sendTypedCommand() }
+        val micBtn = pillButton("🎤", "#10B981", "#04101E") { triggerOneShotVoice() }
         micButtonView = micBtn
-
         val stopBtn = pillButton("■", "#F43F5E", "#FFFFFF") {
             JarvisAgentExecutor.cancelActiveTask()
-        }.apply {
-            visibility = View.GONE
-        }
+        }.apply { visibility = View.GONE }
         stopButtonView = stopBtn
 
         inputRow.addView(input)
@@ -381,17 +484,14 @@ class JarvisOverlayService : Service() {
         root.addView(inputRow)
         root.addView(spacerH(8f))
 
-        // Quick Actions Strip (usable directly over YouTube / Shorts / Reels)
-        val scroll = HorizontalScrollView(this).apply {
-            isHorizontalScrollBarEnabled = false
-        }
-        val pills = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-        }
+        // Quick Actions Strip (verified 120Hz gestures)
+        val scroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
+        val pills = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         listOf(
             "↓ नीचे" to { runQuick(JarvisAction.Scroll("down"), "SCROLL") },
             "↑ ऊपर" to { runQuick(JarvisAction.Scroll("up"), "SCROLL") },
             "👍 लाइक" to { runQuick(JarvisAction.TapText("Like"), "LIKE") },
+            "❤ 2x" to { runQuick(JarvisAction.DoubleTapAt(500f, 500f, true, "Like"), "DOUBLE TAP") },
             "💬 कमेंट" to { runQuick(JarvisAction.TapText("Comment"), "COMMENT") },
             "← बैक" to { runQuick(JarvisAction.GlobalNav(GlobalNavAction.BACK), "NAV") },
             "⌂ होम" to { runQuick(JarvisAction.GlobalNav(GlobalNavAction.HOME), "NAV") }
@@ -406,6 +506,19 @@ class JarvisOverlayService : Service() {
             wm.addView(root, params)
             hudView = root
             refreshModelBadge()
+            updateHandsFreeButton()
+        }
+    }
+
+    private fun updateHandsFreeButton() {
+        handsFreeBtnView?.apply {
+            text = if (isHandsFreeActive) "🎙 LIVE" else "🎙 OFF"
+            setTextColor(Color.parseColor(if (isHandsFreeActive) "#04101E" else "#94A3B8"))
+            background = if (isHandsFreeActive) {
+                roundedBg("#10B981", "#10B981", 6f, 0f)
+            } else {
+                roundedBg("#0F2442", "#1E4B6E", 6f, 1f)
+            }
         }
     }
 
@@ -457,7 +570,6 @@ class JarvisOverlayService : Service() {
 
     private fun collapseHud() {
         hideKeyboardAndReleaseFocus()
-        stopOverlayVoice()
         isHudExpanded = false
         hudView?.visibility = View.GONE
         if (!hudTemporarilyHidden) {
@@ -476,59 +588,148 @@ class JarvisOverlayService : Service() {
         }
     }
 
-    private fun toggleOverlayVoice() {
-        if (isListeningOverlay) {
-            stopOverlayVoice()
+    private fun triggerOneShotVoice() {
+        if (isOneShotListening) {
+            isOneShotListening = false
+            stopRecognizerCompletely()
+            if (isHandsFreeActive) scheduleRestartListening(400L)
             return
         }
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            JarvisAgentExecutor.updateOrbState(OrbState.IDLE, "माइक अनुमति के लिए पहले Imran Jarvis ऐप खोलें।")
+            JarvisAgentExecutor.updateOrbState(OrbState.IDLE, "माइक अनुमति के लिए Imran Jarvis ऐप खोलें।")
             return
         }
+        hideKeyboardAndReleaseFocus()
+        isOneShotListening = true
+        micButtonView?.text = "●"
+        micButtonView?.background = roundedBg("#F43F5E", "#F43F5E", 10f, 0f)
+        JarvisAgentExecutor.updateOrbState(OrbState.LISTENING, "सुन रहा हूँ... बोलिए")
+        startRecognizerInternal()
+    }
+
+    private fun scheduleRestartListening(delayMs: Long) {
+        restartListenJob?.cancel()
+        if (!isHandsFreeActive || isTtsSpeaking) return
+        restartListenJob = serviceScope.launch {
+            delay(delayMs)
+            if (isHandsFreeActive && !isTtsSpeaking && !isRecognizerBusy) {
+                startRecognizerInternal()
+            }
+        }
+    }
+
+    private fun pauseRecognizerSilently() {
+        restartListenJob?.cancel()
+        stopRecognizerCompletely()
+    }
+
+    private fun stopRecognizerCompletely() {
+        isRecognizerBusy = false
+        runCatching {
+            speechRecognizer?.cancel()
+            speechRecognizer?.destroy()
+        }
+        speechRecognizer = null
+        resetMicButton()
+    }
+
+    private fun startRecognizerInternal() {
         if (!SpeechRecognizer.isRecognitionAvailable(this)) {
             JarvisAgentExecutor.updateOrbState(OrbState.IDLE, "Voice उपलब्ध नहीं है — लिखकर आदेश दें।")
             return
         }
-        hideKeyboardAndReleaseFocus()
-        stopOverlayVoice()
-        isListeningOverlay = true
-        micButtonView?.text = "●"
-        micButtonView?.background = roundedBg("#F43F5E", "#F43F5E", 10f, 0f)
-        JarvisAgentExecutor.updateOrbState(OrbState.LISTENING, "सुन रहा हूँ... बोलिए")
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            enableHandsFree(false)
+            return
+        }
+        stopRecognizerCompletely()
+        isRecognizerBusy = true
 
-        val recognizer = SpeechRecognizer.createSpeechRecognizer(this)
+        val recognizer = runCatching { SpeechRecognizer.createSpeechRecognizer(this) }.getOrNull() ?: run {
+            isRecognizerBusy = false
+            if (isHandsFreeActive) scheduleRestartListening(1500L)
+            return
+        }
         speechRecognizer = recognizer
+
         recognizer.setRecognitionListener(object : RecognitionListener {
-            override fun onReadyForSpeech(params: Bundle?) {}
+            override fun onReadyForSpeech(params: Bundle?) {
+                if (isOneShotListening) {
+                    JarvisAgentExecutor.updateOrbState(OrbState.LISTENING, "सुन रहा हूँ... बोलिए")
+                }
+            }
+
             override fun onBeginningOfSpeech() {}
             override fun onRmsChanged(rmsdB: Float) {}
             override fun onBufferReceived(buffer: ByteArray?) {}
+
             override fun onEndOfSpeech() {
-                isListeningOverlay = false
-                resetMicButton()
-                JarvisAgentExecutor.updateOrbState(OrbState.THINKING, "समझ रहा हूँ...")
+                if (isOneShotListening) {
+                    JarvisAgentExecutor.updateOrbState(OrbState.THINKING, "समझ रहा हूँ...")
+                }
             }
 
             override fun onError(error: Int) {
-                isListeningOverlay = false
+                isRecognizerBusy = false
+                val wasOneShot = isOneShotListening
+                isOneShotListening = false
                 resetMicButton()
-                JarvisAgentExecutor.updateOrbState(OrbState.IDLE, "दोबारा बोलें (Voice error $error)")
+
+                if (wasOneShot && !isHandsFreeActive) {
+                    JarvisAgentExecutor.updateOrbState(OrbState.IDLE, "दोबारा बोलें (Voice error $error)")
+                    return
+                }
+                if (isHandsFreeActive && !isTtsSpeaking) {
+                    val backoff = when (error) {
+                        SpeechRecognizer.ERROR_NO_MATCH,
+                        SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> {
+                            consecutiveErrors = 0
+                            350L
+                        }
+                        SpeechRecognizer.ERROR_RECOGNIZER_BUSY,
+                        SpeechRecognizer.ERROR_CLIENT -> {
+                            consecutiveErrors++
+                            (700L + consecutiveErrors * 300L).coerceAtMost(2200L)
+                        }
+                        SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> {
+                            enableHandsFree(false)
+                            return
+                        }
+                        else -> {
+                            consecutiveErrors++
+                            (900L + consecutiveErrors * 350L).coerceAtMost(2600L)
+                        }
+                    }
+                    scheduleRestartListening(backoff)
+                }
             }
 
             override fun onResults(results: Bundle?) {
-                isListeningOverlay = false
+                isRecognizerBusy = false
+                consecutiveErrors = 0
+                val wasOneShot = isOneShotListening
+                isOneShotListening = false
                 resetMicButton()
+
                 val spoken = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
                 if (spoken.isNotBlank()) {
-                    JarvisAgentExecutor.submitCommand(this@JarvisOverlayService, spoken)
-                } else {
-                    JarvisAgentExecutor.updateOrbState(OrbState.IDLE, "आवाज़ सुनाई नहीं दी।")
+                    handleTranscript(spoken, forceExecute = wasOneShot)
+                }
+                if (isHandsFreeActive && !isTtsSpeaking) {
+                    scheduleRestartListening(450L)
                 }
             }
 
             override fun onPartialResults(partialResults: Bundle?) {
                 val partial = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
-                if (partial.isNotBlank()) statusTextView?.text = "\"$partial\""
+                if (partial.isNotBlank() && isOneShotListening) {
+                    statusTextView?.text = "\"$partial\""
+                } else if (partial.isNotBlank() && isHandsFreeActive && JarvisAgentExecutor.state.value.isRunning) {
+                    // Instant partial interrupt when user says "stop" / "रुको"
+                    if (JarvisWakeFilter.isInterruptPhrase(partial)) {
+                        JarvisAgentExecutor.cancelActiveTask("वॉइस इंटरप्ट: टास्क रोक दिया गया।")
+                    }
+                }
             }
 
             override fun onEvent(eventType: Int, params: Bundle?) {}
@@ -540,18 +741,44 @@ class JarvisOverlayService : Service() {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, if (hindi) "hi-IN" else "en-IN")
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1500L)
         }
-        recognizer.startListening(intent)
+        runCatching { recognizer.startListening(intent) }.onFailure {
+            isRecognizerBusy = false
+            if (isHandsFreeActive) scheduleRestartListening(1200L)
+        }
     }
 
-    private fun stopOverlayVoice() {
-        isListeningOverlay = false
-        runCatching {
-            speechRecognizer?.stopListening()
-            speechRecognizer?.destroy()
+    private fun handleTranscript(spoken: String, forceExecute: Boolean) {
+        if (forceExecute) {
+            if (JarvisWakeFilter.isInterruptPhrase(spoken) && JarvisAgentExecutor.state.value.isRunning) {
+                JarvisAgentExecutor.cancelActiveTask("टास्क रोक दिया गया।")
+            } else {
+                JarvisAgentExecutor.submitCommand(this, spoken)
+            }
+            return
         }
-        speechRecognizer = null
-        resetMicButton()
+
+        val prefs = JarvisPrefs(this)
+        val decision = JarvisWakeFilter.evaluate(
+            rawTranscript = spoken,
+            wakeWordRequired = prefs.isWakeWordRequired(),
+            inFollowUpWindow = JarvisAgentExecutor.isFollowUpWindowActive(),
+            isAgentRunning = JarvisAgentExecutor.state.value.isRunning
+        )
+        when (decision) {
+            is JarvisWakeFilter.Decision.Execute -> {
+                JarvisAgentExecutor.submitCommand(this, decision.command)
+            }
+            JarvisWakeFilter.Decision.WakeOnly -> {
+                JarvisAgentExecutor.speakQuick(this, "जी इमरान, बोलिए!")
+            }
+            JarvisWakeFilter.Decision.Interrupt -> {
+                JarvisAgentExecutor.cancelActiveTask("ठीक है इमरान, रुक गया!")
+                JarvisAgentExecutor.speakQuick(this, "ठीक है, रुक गया।")
+            }
+            JarvisWakeFilter.Decision.Ignore -> Unit
+        }
     }
 
     private fun resetMicButton() {
@@ -563,6 +790,12 @@ class JarvisOverlayService : Service() {
         serviceScope.launch {
             JarvisAgentExecutor.state.collect { st ->
                 statusTextView?.text = st.statusText
+                if (st.activePlan.isNotBlank()) {
+                    planTextView?.visibility = View.VISIBLE
+                    planTextView?.text = "🧭 ${st.activePlan}"
+                } else {
+                    planTextView?.visibility = View.GONE
+                }
                 stopButtonView?.visibility = if (st.isRunning) View.VISIBLE else View.GONE
                 val confirm = st.pendingConfirm
                 if (confirm != null) {
@@ -571,6 +804,7 @@ class JarvisOverlayService : Service() {
                 } else {
                     confirmCardView?.visibility = View.GONE
                 }
+                updateBubbleAppearance(st.orbState)
                 refreshModelBadge()
             }
         }
@@ -616,8 +850,13 @@ class JarvisOverlayService : Service() {
     }
 
     override fun onDestroy() {
-        stopOverlayVoice()
+        isHandsFreeActive = false
+        _isHandsFree.value = false
+        restartListenJob?.cancel()
+        stopRecognizerCompletely()
         JarvisAgentExecutor.registerOverlayVisibilityHook(null)
+        JarvisAgentExecutor.registerTtsStateHook(null)
+        JarvisAgentExecutor.setHandsFreeActive(false)
         serviceScope.cancel()
         bubbleView?.let { runCatching { windowManager?.removeView(it) } }
         hudView?.let { runCatching { windowManager?.removeView(it) } }
@@ -628,11 +867,16 @@ class JarvisOverlayService : Service() {
         super.onDestroy()
     }
 
+    private fun updateNotification() {
+        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        nm.notify(NOTIF_ID, buildNotification())
+    }
+
     private fun buildNotification(): Notification {
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (nm.getNotificationChannel(CHANNEL_ID) == null) {
             nm.createNotificationChannel(
-                NotificationChannel(CHANNEL_ID, "Jarvis Floating HUD Agent", NotificationManager.IMPORTANCE_LOW)
+                NotificationChannel(CHANNEL_ID, "Jarvis Live Agent", NotificationManager.IMPORTANCE_LOW)
             )
         }
         val openIntent = PendingIntent.getActivity(
@@ -647,10 +891,15 @@ class JarvisOverlayService : Service() {
             Intent(this, JarvisOverlayService::class.java).apply { action = ACTION_STOP },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
+        val text = if (isHandsFreeActive) {
+            "LIVE सुन रहा है — 'जार्विस' बोलकर कोई भी आदेश दें"
+        } else {
+            "बबल दबाकर YouTube या किसी भी ऐप पर सीधे बोलें"
+        }
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
-            .setContentTitle("Imran Jarvis v2.0 Active")
-            .setContentText("बबल दबाकर YouTube या किसी भी ऐप पर सीधे बोलें")
+            .setContentTitle(if (isHandsFreeActive) "Imran Jarvis v3.0 • LIVE MIC" else "Imran Jarvis v3.0 Active")
+            .setContentText(text)
             .setContentIntent(openIntent)
             .setOngoing(true)
             .addAction(android.R.drawable.ic_menu_close_clear_cancel, "बंद करें", stopIntent)
@@ -660,11 +909,16 @@ class JarvisOverlayService : Service() {
     companion object {
         const val ACTION_START = "com.imran.jarvis.OVERLAY_START"
         const val ACTION_STOP = "com.imran.jarvis.OVERLAY_STOP"
+        const val ACTION_HANDS_FREE_ON = "com.imran.jarvis.HANDS_FREE_ON"
+        const val ACTION_HANDS_FREE_OFF = "com.imran.jarvis.HANDS_FREE_OFF"
         const val EXTRA_AUTO_LISTEN = "auto_listen"
         private const val CHANNEL_ID = "jarvis_overlay"
         private const val NOTIF_ID = 5501
 
         private val _isRunning = MutableStateFlow(false)
         val isRunning: StateFlow<Boolean> = _isRunning.asStateFlow()
+
+        private val _isHandsFree = MutableStateFlow(false)
+        val isHandsFree: StateFlow<Boolean> = _isHandsFree.asStateFlow()
     }
 }

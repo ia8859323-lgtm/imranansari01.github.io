@@ -6,8 +6,8 @@ import java.util.Locale
  * Natural-language offline command router supporting Hindi, Hinglish, and English voice/text commands.
  * Pure Kotlin (no Android deps) for reliable JVM unit testing.
  *
- * Compound multi-step commands (e.g., "like this video and comment nice video") return null
- * so the multi-step Gemini Helium agent handles them with live screen understanding.
+ * Compound multi-step commands return null so the multi-step Gemini Helium agent
+ * handles them with live screen understanding and auto-verification.
  */
 object JarvisCommandRouter {
 
@@ -26,7 +26,6 @@ object JarvisCommandRouter {
         if (raw.isEmpty()) return null
         val low = raw.lowercase(Locale.US)
 
-        // Let the multi-step Gemini Vision Agent handle compound human instructions
         if (isCompoundCommand(raw)) {
             return null
         }
@@ -65,23 +64,26 @@ object JarvisCommandRouter {
         if (containsAny(low, "go back", "back karo", "वापस जाओ", "पीछे जाओ") || low == "back") {
             return BrainResult("पीछे जा रहा हूँ।", listOf(JarvisAction.GlobalNav(GlobalNavAction.BACK)))
         }
-        if (containsAny(low, "scroll down", "niche scroll", "नीचे स्क्रॉल", "नीचे जाओ", "next video", "next reel", "next short", "अगला वीडियो", "अगली रील")) {
+        if (containsAny(low, "scroll down", "niche scroll", "नीचे स्क्रॉल", "नीचे जाओ", "next video", "next reel", "next short", "अगला वीडियो", "अगली रील", "swipe up")) {
             return BrainResult("नीचे स्क्रॉल कर रहा हूँ।", listOf(JarvisAction.Scroll("down")))
         }
-        if (containsAny(low, "scroll up", "upar scroll", "ऊपर स्क्रॉल", "ऊपर जाओ", "previous video", "prev video", "पिछला वीडियो")) {
+        if (containsAny(low, "scroll up", "upar scroll", "ऊपर स्क्रॉल", "ऊपर जाओ", "previous video", "prev video", "पिछला वीडियो", "swipe down")) {
             return BrainResult("ऊपर स्क्रॉल कर रहा हूँ।", listOf(JarvisAction.Scroll("up")))
         }
-        if (containsAny(low, "scroll right", "swipe left", "दाएँ स्क्रॉल", "बायें स्वाइप")) {
-            return BrainResult("दाएँ स्वाइप कर रहा हूँ।", listOf(JarvisAction.Scroll("right")))
+        if (containsAny(low, "scroll right", "swipe left", "दाएँ स्क्रॉल", "बायें स्वाइप", "बाएँ स्वाइप")) {
+            return BrainResult("दाएँ तरफ़ स्क्रॉल कर रहा हूँ।", listOf(JarvisAction.Scroll("right")))
         }
-        if (containsAny(low, "scroll left", "swipe right", "बाएँ स्क्रॉल", "दायें स्वाइप")) {
-            return BrainResult("बाएँ स्वाइप कर रहा हूँ।", listOf(JarvisAction.Scroll("left")))
+        if (containsAny(low, "scroll left", "swipe right", "बाएँ स्क्रॉल", "दायें स्वाइप", "दाएँ स्वाइप")) {
+            return BrainResult("बाएँ तरफ़ स्क्रॉल कर रहा हूँ।", listOf(JarvisAction.Scroll("left")))
         }
         if (containsAny(low, "read screen", "screen padho", "स्क्रीन पढ़ो", "स्क्रीन पर क्या है", "what is on screen")) {
             return BrainResult("स्क्रीन पढ़ रहा हूँ।", listOf(JarvisAction.ReadScreen))
         }
+        if (containsAny(low, "double tap", "डबल टैप", "double click")) {
+            return BrainResult("स्क्रीन के बीच डबल टैप कर रहा हूँ।", listOf(JarvisAction.DoubleTapAt(500f, 500f, true, "Double Tap")))
+        }
 
-        // 2b. Fast Social / Video Offline Shortcuts (YouTube, Instagram Reels, Shorts, etc.)
+        // 2b. Fast Social / Video Offline Shortcuts (YouTube, Instagram Reels, Shorts)
         if (Regex("^(?:like|like karo|is video ko like karo|like this|like button|लाइक|लाइक करो|वीडियो लाइक करो|इस वीडियो को लाइक करो|पेज लाइक करो)$", RegexOption.IGNORE_CASE).matches(raw)) {
             return BrainResult("Like बटन दबा रहा हूँ।", listOf(JarvisAction.TapText("Like")))
         }
@@ -252,7 +254,7 @@ object JarvisCommandRouter {
         // Simple greetings (offline)
         if (containsAny(low, "hello jarvis", "hi jarvis", "hey jarvis", "नमस्ते", "हेलो", "कौन हो", "who are you")) {
             return BrainResult(
-                "नमस्ते इमरान! मैं Imran Jarvis v2.0 हूँ — Gemini Helium, फ़्लोटिंग Mini-HUD, एनिमेटेड ऐरो और स्क्रीन-विज़न के साथ तैयार!",
+                "नमस्ते इमरान! मैं Imran Jarvis v3.0 हूँ — लाइव हैंड्स-फ्री सुनने, 120Hz पॉइंटर ऐरो, सुधारित स्क्रॉल/टैप और Gemini Helium विज़न के साथ तैयार!",
                 emptyList()
             )
         }

@@ -15,36 +15,42 @@ import java.net.URL
 
 /**
  * Latest Gemini Interactions API (`POST /v1/interactions`) client using the user's OWN private API key.
- * Default model: `gemini-helium` (with optional `gemini-4-neon`, `gemini-3.5-flash-lite`, `gemini-4-carbon`).
+ * Default model: `gemini-helium` (selectable: `gemini-4-neon`, `gemini-3.5-flash-lite`, `gemini-4-carbon`).
  * Never hardcodes any API key.
  *
- * Powers the human-like autonomous Android screen operator with optional JPEG screenshot vision
- * and structured interactive UI tree grounding.
+ * Skydive-inspired real-time visual screen agent:
+ * - Emits concise `plan` + `reply` + 1–2 precise actions per turn
+ * - Supports `tap_element`, `tap_at`, `double_tap`, `long_press`, `swipe`, `scroll`, `type_text`, `press_enter`
+ * - Friendly Hindi diagnostics for HTTP errors + 1-tap `testConnection()`
  */
 object GeminiBrainClient {
 
     private const val INTERACTIONS_ENDPOINT = "https://generativelanguage.googleapis.com/v1/interactions"
 
     private const val SYSTEM_PROMPT = """
-You are Imran Jarvis v2.0, an intelligent Hindi/Hinglish/English autonomous Android phone operator running on a OnePlus 11.
-You see the user's current screen via the structured UI tree ([id] class (flags) @(cx,cy) "text" desc="...") and optionally a live screenshot image.
-Operate the phone step-by-step just like a skilled human user:
-- On YouTube / Shorts / Reels: look for Like/Thumbs Up, Dislike, Subscribe, Comments/Comment box, Share, Play/Pause, search bar, or scroll down for the next video/reel.
-- To comment or post: first tap the Comments button (or "Add a comment" box), then wait/re-observe in the next step, type the comment text into the focused box, and ONLY set needs_confirmation=true before pressing the FINAL Post/Send/Submit/Delete button!
+You are Imran Jarvis v3.0, a real-time, voice-first Hindi/Hinglish/English autonomous Android phone operator running on a OnePlus 11.
+You see the user's current screen via the structured multi-window UI tree ([id] class (flags) @(cx,cy) "text" desc="...") and optionally a live screenshot image.
+Operate the phone step-by-step just like a skilled human user (and self-correct if the previous step said "screen unchanged"):
+- On YouTube / Shorts / Reels: look for Like/Thumbs Up, Dislike, Subscribe, Comments/Comment box, Share, Play/Pause, search bar, or scroll down for the next video/reel. Double-tap center works well to like Shorts/Reels!
+- To comment or post: first tap Comments (or "Add a comment"), re-observe next step, type the comment text into the focused box, and ONLY set needs_confirmation=true before pressing the FINAL Post/Send/Submit/Delete button!
 - Always prefer `tap_element` with the exact `[id]` from the UI tree when available.
-- If a button/icon only shows visually in the screenshot (no useful UI node), use `tap_at` with normalized coordinates 0..1000 (`"normalized": true`).
-- Emit 1 to 2 small actions per step when the screen needs to change, set `"done": false` so you can re-observe the updated screen next step. Set `"done": true` once the user's goal is completely achieved (or it's a pure question/chat).
+- If a previous tap failed or screen stayed unchanged, try `tap_at` using visual screenshot coordinates (`"normalized": true` 0..1000) or `scroll` to bring the button into view!
+- Emit 1 to 2 small actions per step when the screen needs to change, set `"done": false` so you can re-observe next step. Set `"done": true` once the user's goal is completely achieved (or it's a pure question/chat).
 - NEVER interact with banking, UPI, wallet, payment, password, PIN, OTP, or CVV screens.
 
 ALWAYS reply with ONLY valid JSON (no markdown fences) matching this exact schema:
 {
-  "reply": "Short friendly status or answer in the user's language (Hindi/Hinglish/English).",
+  "plan": "Short 1-line next-step plan",
+  "reply": "Short friendly spoken reply in the user's language (Hindi/Hinglish/English).",
   "done": true,
   "needs_confirmation": false,
   "confirm_prompt": "",
   "actions": [
     {"type": "tap_element", "id": 12, "label": "Like"},
     {"type": "tap_at", "x": 910, "y": 540, "normalized": true, "label": "Heart"},
+    {"type": "double_tap", "x": 500, "y": 500, "normalized": true, "label": "Like Reel"},
+    {"type": "long_press", "x": 500, "y": 500, "normalized": true, "ms": 700, "label": "Options"},
+    {"type": "swipe", "x1": 500, "y1": 780, "x2": 500, "y2": 220, "normalized": true, "label": "Scroll"},
     {"type": "tap_text", "value": "Search"},
     {"type": "type_text", "value": "बहुत बढ़िया वीडियो है!"},
     {"type": "press_enter"},
@@ -70,6 +76,27 @@ ALWAYS reply with ONLY valid JSON (no markdown fences) matching this exact schem
 }
 """
 
+    suspend fun testConnection(apiKey: String, model: GeminiModel): Result<String> = withContext(Dispatchers.IO) {
+        runCatching {
+            val cleanKey = apiKey.trim()
+            if (cleanKey.isBlank()) error("पहले अपनी Gemini API Key पेस्ट करें।")
+            val req = JSONObject().apply {
+                put("model", model.modelId)
+                put("store", false)
+                put("input", "Reply with OK only.")
+                put("generation_config", JSONObject().apply {
+                    put("temperature", 0.0)
+                    put("thinking_level", model.thinkingLevel)
+                    put("max_output_tokens", 16)
+                })
+            }
+            val resp = postInteractions(cleanKey, model, req)
+            val txt = extractInteractionsOutputText(resp)?.trim().orEmpty()
+            if (txt.isBlank()) error("कनेक्शन हुआ लेकिन खाली जवाब मिला।")
+            "✓ ${model.displayName} कनेक्टेड! (${txt.take(20)})"
+        }
+    }
+
     suspend fun askGemini(
         apiKey: String,
         model: GeminiModel,
@@ -88,11 +115,11 @@ ALWAYS reply with ONLY valid JSON (no markdown fences) matching this exact schem
                 append("User goal: ").append(userGoal).append('\n')
                 append("Step: ").append(stepNumber).append('/').append(maxSteps).append('\n')
                 if (stepHistory.isNotEmpty()) {
-                    append("Previous steps taken:\n")
-                    stepHistory.takeLast(6).forEach { append("- ").append(it).append('\n') }
+                    append("Previous steps & verification:\n")
+                    stepHistory.takeLast(7).forEach { append("- ").append(it).append('\n') }
                 }
                 if (screenTreeText.isNotBlank()) {
-                    append("\nCurrent screen UI tree:\n").append(screenTreeText.take(4500))
+                    append("\nCurrent screen UI tree:\n").append(screenTreeText.take(4800))
                 }
                 if (!screenshotJpegBase64.isNullOrBlank()) {
                     append("\n(Live screenshot image attached. Use visual understanding + UI tree together.)")
@@ -104,38 +131,44 @@ ALWAYS reply with ONLY valid JSON (no markdown fences) matching this exact schem
                 promptText = promptText,
                 screenshotJpegBase64 = screenshotJpegBase64
             )
-
-            val conn = (URL(INTERACTIONS_ENDPOINT).openConnection() as HttpURLConnection).apply {
-                requestMethod = "POST"
-                connectTimeout = 15_000
-                readTimeout = 30_000
-                doOutput = true
-                setRequestProperty("Content-Type", "application/json; charset=UTF-8")
-                setRequestProperty("x-goog-api-key", cleanKey)
-            }
-            OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use {
-                it.write(requestBody.toString())
-            }
-
-            val code = conn.responseCode
-            val stream = if (code in 200..299) conn.inputStream else conn.errorStream
-            val respText = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
-            conn.disconnect()
-
-            if (code !in 200..299) {
-                error("Gemini (${model.modelId}) HTTP $code: ${respText.take(220)}")
-            }
-
+            val respText = postInteractions(cleanKey, model, requestBody)
             val modelText = extractInteractionsOutputText(respText)
-                ?: error("Gemini returned empty model_output")
+                ?: error("Gemini से खाली जवाब मिला।")
             parseBrainJson(modelText, model.modelId)
         }
     }
 
-    /**
-     * Pure JSON builder for Gemini Interactions API (`POST /v1/interactions`).
-     * Kept public/pure for JVM unit testing.
-     */
+    private fun postInteractions(cleanKey: String, model: GeminiModel, body: JSONObject): String {
+        val conn = (URL(INTERACTIONS_ENDPOINT).openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            connectTimeout = 15_000
+            readTimeout = 30_000
+            doOutput = true
+            setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+            setRequestProperty("x-goog-api-key", cleanKey)
+        }
+        OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use {
+            it.write(body.toString())
+        }
+        val code = conn.responseCode
+        val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+        val respText = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+        conn.disconnect()
+
+        if (code !in 200..299) {
+            error(formatHttpError(code, model, respText))
+        }
+        return respText
+    }
+
+    fun formatHttpError(code: Int, model: GeminiModel, rawBody: String): String = when (code) {
+        401, 403 -> "API Key अमान्य है या अनुमति नहीं है (HTTP $code)। Google AI Studio से सही Key डालें।"
+        404 -> "मॉडल '${model.modelId}' नहीं मिला (HTTP 404)। दिमाग टैब से दूसरा मॉडल चुनें।"
+        429 -> "रेट लिमिट / कोटा पूरा (HTTP 429)। 10 सेकंड बाद फिर प्रयास करें।"
+        400 -> "रिक्वेस्ट त्रुटि (HTTP 400): ${rawBody.take(140)}"
+        else -> "Gemini (${model.modelId}) HTTP $code: ${rawBody.take(140)}"
+    }
+
     fun buildInteractionsRequestBody(
         model: GeminiModel,
         promptText: String,
@@ -171,15 +204,10 @@ ALWAYS reply with ONLY valid JSON (no markdown fences) matching this exact schem
         }
     }
 
-    /**
-     * Extracts trailing `model_output` text from an Interactions API JSON response.
-     * Works with both `steps[].content[]` (canonical v1 schema) and `output_text` fallback.
-     */
     fun extractInteractionsOutputText(responseJson: String): String? {
         val root = JSONObject(responseJson)
         val steps = root.optJSONArray("steps")
         if (steps != null) {
-            val parts = mutableListOf<String>()
             for (i in steps.length() - 1 downTo 0) {
                 val step = steps.optJSONObject(i) ?: continue
                 if (step.optString("type") == "model_output") {
@@ -193,12 +221,10 @@ ALWAYS reply with ONLY valid JSON (no markdown fences) matching this exact schem
                         }
                     }
                     if (stepTexts.isNotEmpty()) {
-                        parts.add(stepTexts.joinToString("\n"))
-                        break
+                        return stepTexts.joinToString("\n")
                     }
                 }
             }
-            if (parts.isNotEmpty()) return parts.joinToString("\n")
         }
         val fallback = root.optString("output_text")
         return fallback.takeIf { it.isNotBlank() }
@@ -212,6 +238,7 @@ ALWAYS reply with ONLY valid JSON (no markdown fences) matching this exact schem
             .trim()
         val jsonSlice = extractOuterJsonObject(cleaned)
         val obj = JSONObject(jsonSlice)
+        val plan = obj.optString("plan", "")
         val reply = obj.optString("reply", "जी, आदेश पूरा हो गया।")
         val done = obj.optBoolean("done", true)
         val needsConfirmation = obj.optBoolean("needs_confirmation", false)
@@ -271,6 +298,18 @@ ALWAYS reply with ONLY valid JSON (no markdown fences) matching this exact schem
                     if (n != null) actions.add(JarvisAction.GlobalNav(n))
                 }
                 "scroll" -> actions.add(JarvisAction.Scroll(item.optString("direction", "down")))
+                "swipe" -> if (item.has("x1") && item.has("y1") && item.has("x2") && item.has("y2")) {
+                    actions.add(
+                        JarvisAction.SwipeCoords(
+                            x1 = item.optDouble("x1", 500.0).toFloat(),
+                            y1 = item.optDouble("y1", 750.0).toFloat(),
+                            x2 = item.optDouble("x2", 500.0).toFloat(),
+                            y2 = item.optDouble("y2", 250.0).toFloat(),
+                            normalized = item.optBoolean("normalized", true),
+                            label = item.optString("label", "Swipe")
+                        )
+                    )
+                }
                 "tap_element" -> if (item.has("id")) {
                     actions.add(JarvisAction.TapElement(item.optInt("id"), item.optString("label", "")))
                 }
@@ -281,6 +320,27 @@ ALWAYS reply with ONLY valid JSON (no markdown fences) matching this exact schem
                             y = item.optDouble("y", 500.0).toFloat(),
                             normalized = item.optBoolean("normalized", true),
                             label = item.optString("label", "")
+                        )
+                    )
+                }
+                "double_tap" -> if (item.has("x") && item.has("y")) {
+                    actions.add(
+                        JarvisAction.DoubleTapAt(
+                            x = item.optDouble("x", 500.0).toFloat(),
+                            y = item.optDouble("y", 500.0).toFloat(),
+                            normalized = item.optBoolean("normalized", true),
+                            label = item.optString("label", "Double Tap")
+                        )
+                    )
+                }
+                "long_press" -> if (item.has("x") && item.has("y")) {
+                    actions.add(
+                        JarvisAction.LongPressAt(
+                            x = item.optDouble("x", 500.0).toFloat(),
+                            y = item.optDouble("y", 500.0).toFloat(),
+                            normalized = item.optBoolean("normalized", true),
+                            durationMs = item.optLong("ms", 650L).coerceIn(450L, 2000L),
+                            label = item.optString("label", "Hold")
                         )
                     )
                 }
@@ -305,7 +365,8 @@ ALWAYS reply with ONLY valid JSON (no markdown fences) matching this exact schem
             done = done,
             needsConfirmation = needsConfirmation,
             confirmPrompt = confirmPrompt,
-            modelUsed = modelUsed
+            modelUsed = modelUsed,
+            plan = plan
         )
     }
 

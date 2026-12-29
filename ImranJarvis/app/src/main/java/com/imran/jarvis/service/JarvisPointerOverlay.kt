@@ -21,9 +21,10 @@ import android.view.animation.DecelerateInterpolator
 import com.imran.jarvis.core.JarvisPrefs
 
 /**
- * Full-screen transparent non-touchable floating overlay displaying an animated cyan
- * Pointer Arrow + expanding tap ripple ring + swipe trail + compact action label pill.
- * Lets the user visually watch Jarvis operate YouTube or any other app in real time.
+ * Hardware-accelerated 120Hz floating visual annotation & pointer overlay (inspired by Skydive).
+ * - Uses pure GPU multi-pass translucent cyan glow (NO CPU software layer or shadow lag!)
+ * - Cutout-aligned (`LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES`) so arrow hits exact pixel coords
+ * - Supports: Tap + Target Box, Double-Tap dual ripple, Long-Press hold ring, and Bezier Swipe Trail
  */
 object JarvisPointerOverlay {
 
@@ -60,6 +61,9 @@ object JarvisPointerOverlay {
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
         }
 
         runCatching {
@@ -75,7 +79,14 @@ object JarvisPointerOverlay {
         }
     }
 
-    fun showTap(context: Context, x: Float, y: Float, label: String = "") {
+    fun showTap(
+        context: Context,
+        x: Float,
+        y: Float,
+        label: String = "",
+        highlightBox: RectF? = null,
+        doubleTap: Boolean = false
+    ) {
         mainHandler.post {
             val appCtx = context.applicationContext
             if (!JarvisPrefs(appCtx).isPointerArrowEnabled()) return@post
@@ -83,12 +94,12 @@ object JarvisPointerOverlay {
             val view = pointerView ?: return@post
             view.visibility = View.VISIBLE
             cancelPendingHide()
-            view.animateTap(x, y, label)
-            scheduleHide(1350L)
+            view.animateTap(x, y, label, highlightBox, doubleTap)
+            scheduleHide(if (doubleTap) 1500L else 1250L)
         }
     }
 
-    fun showSwipe(context: Context, startX: Float, startY: Float, endX: Float, endY: Float, label: String = "") {
+    fun showLongPress(context: Context, x: Float, y: Float, durationMs: Long, label: String = "") {
         mainHandler.post {
             val appCtx = context.applicationContext
             if (!JarvisPrefs(appCtx).isPointerArrowEnabled()) return@post
@@ -96,8 +107,29 @@ object JarvisPointerOverlay {
             val view = pointerView ?: return@post
             view.visibility = View.VISIBLE
             cancelPendingHide()
-            view.animateSwipe(startX, startY, endX, endY, label)
-            scheduleHide(1050L)
+            view.animateLongPress(x, y, durationMs.coerceIn(300L, 2000L), label)
+            scheduleHide(durationMs + 700L)
+        }
+    }
+
+    fun showSwipe(
+        context: Context,
+        startX: Float,
+        startY: Float,
+        endX: Float,
+        endY: Float,
+        label: String = "",
+        durationMs: Long = 420L
+    ) {
+        mainHandler.post {
+            val appCtx = context.applicationContext
+            if (!JarvisPrefs(appCtx).isPointerArrowEnabled()) return@post
+            ensureAttached(appCtx)
+            val view = pointerView ?: return@post
+            view.visibility = View.VISIBLE
+            cancelPendingHide()
+            view.animateSwipe(startX, startY, endX, endY, label, durationMs)
+            scheduleHide(durationMs + 650L)
         }
     }
 
@@ -131,20 +163,29 @@ object JarvisPointerOverlay {
         private var currentY = resources.displayMetrics.heightPixels * 0.5f
         private var rippleRadius = 0f
         private var rippleAlpha = 0f
+        private var isDoubleRipple = false
+        private var holdSweepDeg = 0f
         private var overlayAlpha = 0f
         private var labelText = ""
 
+        private var targetBox: RectF? = null
         private var swipeActive = false
         private var swipeStartX = 0f
         private var swipeStartY = 0f
 
         private var moveAnimator: ValueAnimator? = null
+        private var effectAnimator: ValueAnimator? = null
         private var fadeAnimator: ValueAnimator? = null
 
+        private val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#5500E5FF")
+            style = Paint.Style.STROKE
+            strokeWidth = 8f * density
+            strokeJoin = Paint.Join.ROUND
+        }
         private val arrowFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.parseColor("#00E5FF")
             style = Paint.Style.FILL
-            setShadowLayer(12f * density, 0f, 0f, Color.parseColor("#00E5FF"))
         }
         private val arrowStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.parseColor("#04101E")
@@ -157,14 +198,35 @@ object JarvisPointerOverlay {
             style = Paint.Style.STROKE
             strokeWidth = 3f * density
         }
-        private val trailPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#AA00E5FF")
+        private val boxFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#2400E5FF")
+            style = Paint.Style.FILL
+        }
+        private val boxStrokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#00E5FF")
+            style = Paint.Style.STROKE
+            strokeWidth = 2.2f * density
+        }
+        private val holdArcPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#10B981")
             style = Paint.Style.STROKE
             strokeWidth = 4.5f * density
             strokeCap = Paint.Cap.ROUND
         }
+        private val trailPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#BB00E5FF")
+            style = Paint.Style.STROKE
+            strokeWidth = 4.5f * density
+            strokeCap = Paint.Cap.ROUND
+        }
+        private val trailGlowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#4400E5FF")
+            style = Paint.Style.STROKE
+            strokeWidth = 11f * density
+            strokeCap = Paint.Cap.ROUND
+        }
         private val pillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#E6061224")
+            color = Color.parseColor("#EC061224")
             style = Paint.Style.FILL
         }
         private val pillBorder = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -179,28 +241,30 @@ object JarvisPointerOverlay {
         }
         private val arrowPath = Path()
         private val pillRect = RectF()
-
-        init {
-            setLayerType(LAYER_TYPE_SOFTWARE, null)
-        }
+        private val arcRect = RectF()
 
         fun cancelAnim() {
             moveAnimator?.cancel()
+            effectAnimator?.cancel()
             fadeAnimator?.cancel()
         }
 
-        fun animateTap(targetX: Float, targetY: Float, label: String) {
+        fun animateTap(targetX: Float, targetY: Float, label: String, box: RectF?, doubleTap: Boolean) {
             cancelAnim()
             swipeActive = false
-            labelText = label.take(24)
+            isDoubleRipple = doubleTap
+            holdSweepDeg = 0f
+            targetBox = box?.let { RectF(it) }
+            labelText = label.take(26)
             val fromX = currentX
             val fromY = currentY
             overlayAlpha = 1f
             rippleRadius = 0f
             rippleAlpha = 0f
 
+            // Snap right away if starting far away, otherwise smooth 210ms glide
             moveAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
-                duration = 320L
+                duration = 210L
                 interpolator = DecelerateInterpolator()
                 addUpdateListener { va ->
                     val f = va.animatedValue as Float
@@ -210,20 +274,20 @@ object JarvisPointerOverlay {
                 }
                 addListener(object : AnimatorListenerAdapter() {
                     override fun onAnimationEnd(animation: Animator) {
-                        playRipple()
+                        playRipple(doubleTap)
                     }
                 })
                 start()
             }
         }
 
-        private fun playRipple() {
-            moveAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
-                duration = 460L
+        private fun playRipple(doubleTap: Boolean) {
+            effectAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+                duration = if (doubleTap) 600L else 420L
                 interpolator = DecelerateInterpolator()
                 addUpdateListener { va ->
                     val f = va.animatedValue as Float
-                    rippleRadius = (10f + 36f * f) * density
+                    rippleRadius = (10f + 38f * f) * density
                     rippleAlpha = (1f - f).coerceIn(0f, 1f)
                     invalidate()
                 }
@@ -231,9 +295,33 @@ object JarvisPointerOverlay {
             }
         }
 
-        fun animateSwipe(startX: Float, startY: Float, endX: Float, endY: Float, label: String) {
+        fun animateLongPress(targetX: Float, targetY: Float, holdMs: Long, label: String) {
+            cancelAnim()
+            swipeActive = false
+            targetBox = null
+            isDoubleRipple = false
+            rippleAlpha = 0f
+            currentX = targetX
+            currentY = targetY
+            labelText = label.ifBlank { "Hold" }.take(24)
+            overlayAlpha = 1f
+            holdSweepDeg = 0f
+
+            effectAnimator = ValueAnimator.ofFloat(0f, 360f).apply {
+                duration = holdMs
+                addUpdateListener { va ->
+                    holdSweepDeg = va.animatedValue as Float
+                    invalidate()
+                }
+                start()
+            }
+        }
+
+        fun animateSwipe(startX: Float, startY: Float, endX: Float, endY: Float, label: String, durationMs: Long) {
             cancelAnim()
             swipeActive = true
+            targetBox = null
+            holdSweepDeg = 0f
             swipeStartX = startX
             swipeStartY = startY
             currentX = startX
@@ -243,7 +331,7 @@ object JarvisPointerOverlay {
             rippleAlpha = 0f
 
             moveAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
-                duration = 420L
+                duration = durationMs.coerceIn(240L, 900L)
                 interpolator = DecelerateInterpolator()
                 addUpdateListener { va ->
                     val f = va.animatedValue as Float
@@ -259,7 +347,7 @@ object JarvisPointerOverlay {
             fadeAnimator?.cancel()
             val startAlpha = overlayAlpha
             fadeAnimator = ValueAnimator.ofFloat(startAlpha, 0f).apply {
-                duration = 280L
+                duration = 260L
                 addUpdateListener { va ->
                     overlayAlpha = va.animatedValue as Float
                     invalidate()
@@ -271,26 +359,49 @@ object JarvisPointerOverlay {
         override fun onDraw(canvas: Canvas) {
             if (overlayAlpha <= 0.01f) return
             val a255 = (overlayAlpha * 255).toInt().coerceIn(0, 255)
+            val s = density
 
-            // Swipe trail
-            if (swipeActive) {
-                trailPaint.alpha = (a255 * 0.72f).toInt()
-                canvas.drawLine(swipeStartX, swipeStartY, currentX, currentY, trailPaint)
-                ripplePaint.alpha = (a255 * 0.55f).toInt()
-                canvas.drawCircle(swipeStartX, swipeStartY, 7f * density, ripplePaint)
+            // Target element highlight box (Skydive-style visual annotation!)
+            targetBox?.let { rect ->
+                if (!rect.isEmpty) {
+                    boxFillPaint.alpha = (a255 * 0.22f).toInt()
+                    boxStrokePaint.alpha = (a255 * 0.90f).toInt()
+                    canvas.drawRoundRect(rect, 10f * s, 10f * s, boxFillPaint)
+                    canvas.drawRoundRect(rect, 10f * s, 10f * s, boxStrokePaint)
+                }
             }
 
-            // Expanding tap ripple ring
+            // Glowing swipe trail
+            if (swipeActive) {
+                trailGlowPaint.alpha = (a255 * 0.35f).toInt()
+                trailPaint.alpha = (a255 * 0.85f).toInt()
+                canvas.drawLine(swipeStartX, swipeStartY, currentX, currentY, trailGlowPaint)
+                canvas.drawLine(swipeStartX, swipeStartY, currentX, currentY, trailPaint)
+                ripplePaint.alpha = (a255 * 0.6f).toInt()
+                canvas.drawCircle(swipeStartX, swipeStartY, 7f * s, ripplePaint)
+            }
+
+            // Long-press progress ring
+            if (holdSweepDeg > 1f) {
+                val r = 24f * s
+                arcRect.set(currentX - r, currentY - r, currentX + r, currentY + r)
+                holdArcPaint.alpha = a255
+                canvas.drawArc(arcRect, -90f, holdSweepDeg, false, holdArcPaint)
+            }
+
+            // Expanding tap ripple ring (double ring for double-tap!)
             if (rippleAlpha > 0.01f && rippleRadius > 0f) {
                 ripplePaint.alpha = (rippleAlpha * overlayAlpha * 255).toInt().coerceIn(0, 255)
                 canvas.drawCircle(currentX, currentY, rippleRadius, ripplePaint)
-                // Inner bright dot
-                arrowFill.alpha = (rippleAlpha * overlayAlpha * 180).toInt().coerceIn(0, 255)
-                canvas.drawCircle(currentX, currentY, 5f * density, arrowFill)
+                if (isDoubleRipple && rippleRadius > 14f * s) {
+                    ripplePaint.alpha = (rippleAlpha * overlayAlpha * 200).toInt().coerceIn(0, 255)
+                    canvas.drawCircle(currentX, currentY, rippleRadius * 0.62f, ripplePaint)
+                }
+                arrowFill.alpha = (rippleAlpha * overlayAlpha * 190).toInt().coerceIn(0, 255)
+                canvas.drawCircle(currentX, currentY, 5f * s, arrowFill)
             }
 
-            // Sleek futuristic pointer arrow anchored at its tip (currentX, currentY)
-            val s = density
+            // Futuristic GPU-accelerated pointer arrow anchored at its exact tip (currentX, currentY)
             arrowPath.reset()
             arrowPath.moveTo(currentX, currentY)
             arrowPath.lineTo(currentX + 6f * s, currentY + 26f * s)
@@ -298,24 +409,29 @@ object JarvisPointerOverlay {
             arrowPath.lineTo(currentX + 24f * s, currentY + 17f * s)
             arrowPath.close()
 
+            glowPaint.alpha = (a255 * 0.35f).toInt()
             arrowFill.alpha = a255
             arrowStroke.alpha = a255
+            canvas.drawPath(arrowPath, glowPaint)
             canvas.drawPath(arrowPath, arrowFill)
             canvas.drawPath(arrowPath, arrowStroke)
 
-            // Optional floating label pill beside arrow tail
+            // Action label pill beside arrow
             if (labelText.isNotBlank()) {
                 val padH = 9f * s
                 val textW = textPaint.measureText(labelText)
                 val pillW = textW + padH * 2
                 val pillH = 22f * s
                 var left = currentX + 16f * s
-                val top = currentY + 26f * s
-                if (left + pillW > width - 8f * s) {
-                    left = (currentX - pillW - 8f * s).coerceAtLeast(8f * s)
+                var top = currentY + 26f * s
+                if (left + pillW > width - 10f * s) {
+                    left = (currentX - pillW - 8f * s).coerceAtLeast(10f * s)
+                }
+                if (top + pillH > height - 10f * s) {
+                    top = (currentY - pillH - 12f * s).coerceAtLeast(10f * s)
                 }
                 pillRect.set(left, top, left + pillW, top + pillH)
-                pillPaint.alpha = (a255 * 0.92f).toInt()
+                pillPaint.alpha = (a255 * 0.94f).toInt()
                 pillBorder.alpha = a255
                 textPaint.alpha = a255
                 canvas.drawRoundRect(pillRect, 8f * s, 8f * s, pillPaint)

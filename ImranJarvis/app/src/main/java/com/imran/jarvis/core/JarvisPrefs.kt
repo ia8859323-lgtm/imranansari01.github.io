@@ -26,6 +26,15 @@ class JarvisPrefs(context: Context) {
     fun isConfirmBeforePost(): Boolean = prefs.getBoolean(KEY_CONFIRM_POST, true)
     fun setConfirmBeforePost(enabled: Boolean) = prefs.edit().putBoolean(KEY_CONFIRM_POST, enabled).apply()
 
+    fun isHandsFreeEnabled(): Boolean = prefs.getBoolean(KEY_HANDS_FREE, false)
+    fun setHandsFreeEnabled(enabled: Boolean) = prefs.edit().putBoolean(KEY_HANDS_FREE, enabled).apply()
+
+    fun isWakeWordRequired(): Boolean = prefs.getBoolean(KEY_WAKE_WORD, true)
+    fun setWakeWordRequired(enabled: Boolean) = prefs.edit().putBoolean(KEY_WAKE_WORD, enabled).apply()
+
+    fun isAutoVerifyEnabled(): Boolean = prefs.getBoolean(KEY_AUTO_VERIFY, true)
+    fun setAutoVerifyEnabled(enabled: Boolean) = prefs.edit().putBoolean(KEY_AUTO_VERIFY, enabled).apply()
+
     companion object {
         private const val KEY_GEMINI = "gemini_api_key_private"
         private const val KEY_MODEL = "gemini_model_id_v2"
@@ -34,5 +43,8 @@ class JarvisPrefs(context: Context) {
         private const val KEY_VISION = "screen_vision_enabled"
         private const val KEY_POINTER = "pointer_arrow_enabled"
         private const val KEY_CONFIRM_POST = "confirm_before_post"
+        private const val KEY_HANDS_FREE = "hands_free_continuous_listen"
+        private const val KEY_WAKE_WORD = "wake_word_required"
+        private const val KEY_AUTO_VERIFY = "auto_verify_screen_change"
     }
 }
