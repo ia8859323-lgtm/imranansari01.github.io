@@ -1,0 +1,3526 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>जिज्ञासा AI — Self-Learning Hybrid Avatar Studio</title>
+  <meta name="description" content="ऑफ़लाइन और ऑनलाइन दोनों मोड में काम करने वाला सेल्फ-लर्निंग एआई प्रोटोटाइप: मेल/फीमेल रियल-टाइम एनिमेटेड अवतार, लाइव लिप-सिंक, सख्त टर्न-टेकिंग FSM, टीच स्टूडियो और लोकल LLM/Gemini डिस्टिलेशन।" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230f766e' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3a6 6 0 0 0-6 6c0 4 3 6 3 9h6c0-3 3-5 3-9a6 6 0 0 0-6-6Z'/%3E%3Cpath d='M9 21h6'/%3E%3C/svg%3E" />
+  <script src="tailwindcss.min.js"></script>
+  <style>
+    
+    :root {
+      color-scheme: dark;
+      --background: #0f1419;
+      --content: #131a21;
+      --card: #172029;
+      --sidebar: #11171e;
+      --border: #263341;
+      --card-border: #263341;
+      --foreground: #e6edf3;
+      --muted-foreground: #94a3b8;
+      --placeholder: #64748b;
+      --primary: #2dd4bf;
+      --primary-foreground: #08201e;
+      --secondary: #1e293b;
+      --secondary-foreground: #e2e8f0;
+      --accent: #38bdf8;
+      --success: #34d399;
+      --warning: #fbbf24;
+      --error: #f87171;
+    }
+    html.light {
+      color-scheme: light;
+      --background: #f6f8fa;
+      --content: #ffffff;
+      --card: #ffffff;
+      --sidebar: #eef2f6;
+      --border: #d8dee6;
+      --card-border: #d8dee6;
+      --foreground: #182230;
+      --muted-foreground: #526071;
+      --placeholder: #8391a2;
+      --primary: #0f766e;
+      --primary-foreground: #ffffff;
+      --secondary: #e9eef4;
+      --secondary-foreground: #1e293b;
+      --accent: #0284c7;
+      --success: #059669;
+      --warning: #d97706;
+      --error: #dc2626;
+    }
+
+
+    [hidden] {
+      display: none !important;
+    }
+
+    .char-btn {
+      color: var(--muted-foreground);
+      background: transparent;
+    }
+    .char-btn:hover {
+      color: var(--foreground);
+    }
+    .char-btn[aria-pressed="true"] {
+      background: var(--primary) !important;
+      color: var(--primary-foreground) !important;
+    }
+
+    body {
+      background: var(--background);
+      color: var(--foreground);
+      font-family: system-ui, -apple-system, "Segoe UI", "Noto Sans Devanagari", "Kohinoor Devanagari", Roboto, sans-serif;
+      margin: 0;
+      min-height: 100%;
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+
+    .studio-stage {
+      background:
+        radial-gradient(circle at 50% 24%, color-mix(in srgb, var(--primary) 16%, transparent) 0%, transparent 56%),
+        radial-gradient(circle at 50% 90%, color-mix(in srgb, var(--accent) 12%, transparent) 0%, transparent 58%),
+        color-mix(in srgb, var(--card) 92%, var(--background));
+    }
+
+    .stage-halo {
+      transition: opacity 280ms ease, transform 420ms ease, border-color 280ms ease;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      .avatar-breathe {
+        animation: gentleBreathe 4.2s ease-in-out infinite;
+        transform-origin: 50% 82%;
+      }
+      .avatar-hair-sway {
+        animation: hairSway 5.5s ease-in-out infinite;
+        transform-origin: 50% 18%;
+      }
+      .state-listening .stage-halo-outer {
+        animation: listenPulse 2.1s ease-in-out infinite;
+      }
+      .state-working .orbit-spinner {
+        animation: slowSpin 3.6s linear infinite;
+      }
+      .state-learning .sparkle-pop {
+        animation: sparkleFloat 1.5s ease-in-out infinite;
+      }
+      .state-speaking .speak-glow {
+        animation: speakPulse 1.1s ease-in-out infinite alternate;
+      }
+    }
+
+    .motion-paused .avatar-breathe,
+    .motion-paused .avatar-hair-sway,
+    .motion-paused .stage-halo-outer,
+    .motion-paused .orbit-spinner,
+    .motion-paused .sparkle-pop,
+    .motion-paused .speak-glow {
+      animation: none !important;
+    }
+
+    @keyframes gentleBreathe {
+      0%, 100% { transform: translateY(0px) scaleY(1); }
+      50% { transform: translateY(-2.5px) scaleY(1.012); }
+    }
+
+    @keyframes hairSway {
+      0%, 100% { transform: rotate(-0.6deg); }
+      50% { transform: rotate(0.7deg); }
+    }
+
+    @keyframes listenPulse {
+      0%, 100% { transform: scale(0.97); opacity: 0.45; }
+      50% { transform: scale(1.045); opacity: 0.85; }
+    }
+
+    @keyframes slowSpin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    @keyframes sparkleFloat {
+      0%, 100% { transform: translateY(0) scale(0.95); opacity: 0.65; }
+      50% { transform: translateY(-5px) scale(1.1); opacity: 1; }
+    }
+
+    @keyframes speakPulse {
+      from { opacity: 0.35; transform: scale(0.985); }
+      to { opacity: 0.72; transform: scale(1.02); }
+    }
+
+    /* Accessible focus outlines */
+    :focus-visible {
+      outline: 2px solid var(--primary);
+      outline-offset: 2px;
+    }
+
+    /* Scrollbar refinement */
+    .soft-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .soft-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .soft-scroll::-webkit-scrollbar-thumb {
+      background: color-mix(in srgb, var(--muted-foreground) 32%, transparent);
+      border-radius: 999px;
+    }
+
+    /* Native Modal Dialog */
+    dialog.studio-dialog {
+      background: var(--card);
+      color: var(--foreground);
+      border: 1px solid var(--border);
+      border-radius: 1rem;
+      padding: 0;
+      width: min(94vw, 680px);
+      max-height: 88vh;
+      box-shadow: 0 24px 64px color-mix(in srgb, #000 32%, transparent);
+      transition: opacity 180ms ease-out, transform 200ms ease-out, display 180ms, overlay 180ms;
+      transition-behavior: allow-discrete;
+    }
+
+    dialog.studio-dialog::backdrop {
+      background: rgba(8, 12, 20, 0.54);
+      backdrop-filter: blur(4px);
+    }
+
+    @starting-style {
+      dialog.studio-dialog[open] {
+        opacity: 0;
+        transform: translateY(10px) scale(0.985);
+      }
+    }
+
+    .tab-btn[aria-selected="true"] {
+      color: var(--primary);
+      border-bottom-color: var(--primary);
+      background: color-mix(in srgb, var(--primary) 8%, transparent);
+    }
+
+    .fsm-node {
+      transition: transform 220ms ease, opacity 220ms ease, filter 220ms ease;
+    }
+    .fsm-node.active-node {
+      filter: drop-shadow(0 0 8px color-mix(in srgb, var(--primary) 55%, transparent));
+    }
+
+    .viseme-bar {
+      transition: height 75ms ease-out, opacity 120ms ease;
+    }
+    .code-surface {
+      background: color-mix(in srgb, var(--background) 85%, var(--foreground) 6%);
+      border: 1px solid var(--border);
+    }
+    .glass-header {
+      background: color-mix(in srgb, var(--background) 92%, transparent);
+    }
+    .brand-icon-box {
+      background: color-mix(in srgb, var(--primary) 14%, transparent);
+      border: 1px solid color-mix(in srgb, var(--primary) 30%, transparent);
+    }
+    .halo-outer-ring {
+      border: 1.5px solid color-mix(in srgb, var(--primary) 30%, transparent);
+    }
+    .halo-inner-fill {
+      background: color-mix(in srgb, var(--primary) 12%, transparent);
+    }
+    .stage-pill {
+      background: color-mix(in srgb, var(--background) 84%, transparent);
+    }
+    .soft-sub-bg {
+      background: color-mix(in srgb, var(--background) 48%, var(--card));
+    }
+    .curiosity-box {
+      border: 1px solid color-mix(in srgb, var(--warning) 42%, var(--border));
+      background: color-mix(in srgb, var(--warning) 9%, var(--background));
+    }
+    .teach-active {
+      border-color: var(--primary) !important;
+      background: color-mix(in srgb, var(--primary) 12%, transparent) !important;
+      color: var(--foreground) !important;
+      font-weight: 600 !important;
+    }
+    .corr-badge {
+      border-color: color-mix(in srgb, var(--success) 45%, var(--border)) !important;
+      background: color-mix(in srgb, var(--success) 10%, transparent) !important;
+      color: var(--success) !important;
+    }
+    .corr-form-box {
+      border: 1px solid color-mix(in srgb, var(--warning) 45%, var(--border));
+      background: var(--background);
+    }
+    .danger-outline-btn {
+      border: 1px solid color-mix(in srgb, var(--error) 45%, var(--border));
+      color: var(--error);
+    }
+    .danger-outline-btn:hover {
+      background: color-mix(in srgb, var(--error) 10%, transparent);
+    }
+    .soft-hover:hover {
+      background: color-mix(in srgb, var(--card) 82%, var(--foreground) 8%);
+    }
+
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="antialiased">
+  <div id="appRoot" class="min-h-screen flex flex-col">
+    <!-- Top Header -->
+    <header class="sticky top-0 z-20 border-b border-[var(--border)] glass-header backdrop-blur-md">
+      <div class="max-w-[1440px] mx-auto px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-9 rounded-xl brand-icon-box flex items-center justify-center shrink-0" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 3a6 6 0 0 0-6 6c0 4 3 6 3 9h6c0-3 3-5 3-9a6 6 0 0 0-6-6Z" />
+              <path d="M9 21h6" />
+              <path d="M10 10h.01M14 10h.01" />
+              <path d="M10.5 13.5c.8.6 2.2.6 3 0" />
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <h1 class="text-sm sm:text-base font-semibold leading-tight truncate text-[var(--foreground)]">जिज्ञासा AI</h1>
+            <p class="text-xs text-[var(--muted-foreground)] truncate">हाइब्रिड सेल्फ-लर्निंग अवतार स्टूडियो</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+          <!-- Character Selector: 1 Female, 1 Male -->
+          <div role="group" aria-label="किरदार चुनें" class="inline-flex rounded-lg border border-[var(--border)] bg-[var(--card)] p-0.5 text-xs">
+            <button id="btnCharFemale" type="button" aria-pressed="true" class="char-btn px-2.5 py-1.5 rounded-md font-medium transition-colors cursor-pointer whitespace-nowrap">
+              आन्या (Female)
+            </button>
+            <button id="btnCharMale" type="button" aria-pressed="false" class="char-btn px-2.5 py-1.5 rounded-md font-medium transition-colors cursor-pointer whitespace-nowrap">
+              आर्यन (Male)
+            </button>
+          </div>
+
+          <span id="brainStatusBadge" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs font-medium text-[var(--foreground)] whitespace-nowrap">
+            <span id="brainStatusDot" class="w-2 h-2 rounded-full bg-[var(--success)]"></span>
+            <span id="brainStatusLabel">ऑफ़लाइन रेडी</span>
+          </span>
+
+          <button id="btnToggleMotion" type="button" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] soft-hover text-xs font-medium cursor-pointer whitespace-nowrap" title="एनिमेशन रोकें या चलाएँ">
+            रोकें
+          </button>
+
+          <button id="btnOpenSettings" type="button" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] soft-hover text-xs font-medium cursor-pointer whitespace-nowrap flex items-center gap-1.5">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="3" />
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1.02 1.51 1H21a2 2 0 1 1 0 4h-.09c-.74-.02-1.25.4-1.51 1Z" />
+            </svg>
+            <span>सेटिंग्स</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Split Layout -->
+    <main class="flex-1 max-w-[1440px] w-full mx-auto px-3 sm:px-5 py-3 sm:py-4 grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+      <!-- LEFT: Live Animated Avatar + Strict Turn-Taking Panel -->
+      <section class="lg:col-span-5 xl:col-span-4 flex flex-col gap-3 lg:sticky lg:top-[72px]" aria-label="लाइव एनिमेटेड अवतार और टर्न-टेकिंग नियंत्रण">
+        <div id="avatarCard" class="rounded-2xl border border-[var(--border)] bg-[var(--card)] overflow-hidden">
+          <!-- Stage -->
+          <div id="avatarStage" class="studio-stage state-idle relative w-full h-[255px] sm:h-[285px] flex items-end justify-center overflow-hidden select-none">
+            <!-- Ambient State Halo -->
+            <div class="stage-halo stage-halo-outer absolute w-64 h-64 sm:w-72 sm:h-72 rounded-full halo-outer-ring pointer-events-none" id="haloOuter"></div>
+            <div class="stage-halo speak-glow absolute w-52 h-52 sm:w-60 sm:h-60 rounded-full halo-inner-fill pointer-events-none opacity-40" id="haloInner"></div>
+
+            <!-- Working Orbit Ring -->
+            <svg id="workingOrbit" class="orbit-spinner absolute w-72 h-72 sm:w-80 sm:h-80 opacity-0 transition-opacity duration-300 pointer-events-none" viewBox="0 0 240 240" aria-hidden="true">
+              <circle cx="120" cy="120" r="108" fill="none" stroke="var(--primary)" stroke-width="2" stroke-dasharray="28 18 10 18" stroke-linecap="round" opacity="0.65" />
+              <circle cx="120" cy="12" r="4" fill="var(--primary)" />
+              <circle cx="228" cy="120" r="3" fill="var(--accent)" />
+            </svg>
+
+            <!-- Learning Sparkles -->
+            <div id="learningSparkles" class="absolute inset-0 pointer-events-none opacity-0 transition-opacity duration-300" aria-hidden="true">
+              <svg class="sparkle-pop absolute top-9 left-10 w-6 h-6" viewBox="0 0 24 24" fill="var(--warning)">
+                <path d="M12 2l2.1 6.4L20.5 10l-6.4 2.1L12 18.5l-2.1-6.4L3.5 10l6.4-1.6Z" />
+              </svg>
+              <svg class="sparkle-pop absolute top-14 right-11 w-5 h-5" style="animation-delay:0.35s" viewBox="0 0 24 24" fill="var(--success)">
+                <path d="M12 2l2.1 6.4L20.5 10l-6.4 2.1L12 18.5l-2.1-6.4L3.5 10l6.4-1.6Z" />
+              </svg>
+              <svg class="sparkle-pop absolute bottom-24 right-9 w-4 h-4" style="animation-delay:0.7s" viewBox="0 0 24 24" fill="var(--primary)">
+                <path d="M12 2l2.1 6.4L20.5 10l-6.4 2.1L12 18.5l-2.1-6.4L3.5 10l6.4-1.6Z" />
+              </svg>
+            </div>
+
+            <!-- Top-left Character Tag -->
+            <div class="absolute top-3 left-3 flex items-center gap-1.5 px-2.5 py-1 rounded-full stage-pill backdrop-blur-sm border border-[var(--border)] text-xs">
+              <span id="stateDot" class="w-2 h-2 rounded-full bg-[var(--muted-foreground)]"></span>
+              <span id="stateLabel" class="font-medium text-[var(--foreground)]">तैयार (Idle)</span>
+            </div>
+
+            <!-- Top-right Mic Lock Status -->
+            <div id="micLockPill" class="absolute top-3 right-3 flex items-center gap-1.5 px-2.5 py-1 rounded-full stage-pill backdrop-blur-sm border border-[var(--border)] text-xs font-medium text-[var(--muted-foreground)]">
+              <span id="micLockText">माइक शांत</span>
+            </div>
+
+            <!-- Real-time Articulated SVG Character Rig -->
+            <svg id="avatarSvg" viewBox="0 0 320 355" class="relative z-10 w-[235px] h-[252px] sm:w-[258px] sm:h-[278px] overflow-visible" role="img" aria-label="लाइव एनिमेटेड एआई किरदार">
+              <defs>
+                <!-- Female Palette -->
+                <linearGradient id="fSkin" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#f6cfb3" />
+                  <stop offset="65%" stop-color="#ebbc99" />
+                  <stop offset="100%" stop-color="#daa37f" />
+                </linearGradient>
+                <linearGradient id="fSkinShadow" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#cf926e" />
+                  <stop offset="100%" stop-color="#be7f5c" />
+                </linearGradient>
+                <linearGradient id="fHair" x1="0.2" y1="0" x2="0.8" y2="1">
+                  <stop offset="0%" stop-color="#3a2926" />
+                  <stop offset="52%" stop-color="#221716" />
+                  <stop offset="100%" stop-color="#140d0d" />
+                </linearGradient>
+                <linearGradient id="fHairShine" x1="0" y1="0" x2="1" y2="0">
+                  <stop offset="0%" stop-color="#7c5649" stop-opacity="0" />
+                  <stop offset="50%" stop-color="#9e715e" stop-opacity="0.5" />
+                  <stop offset="100%" stop-color="#7c5649" stop-opacity="0" />
+                </linearGradient>
+                <linearGradient id="fBlazer" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stop-color="#1f4e5f" />
+                  <stop offset="100%" stop-color="#14323f" />
+                </linearGradient>
+                <linearGradient id="fIris" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#5c3a21" />
+                  <stop offset="65%" stop-color="#2e1c11" />
+                  <stop offset="100%" stop-color="#1c110a" />
+                </linearGradient>
+
+                <!-- Male Palette -->
+                <linearGradient id="mSkin" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#e9bc9a" />
+                  <stop offset="65%" stop-color="#daa884" />
+                  <stop offset="100%" stop-color="#c68f6a" />
+                </linearGradient>
+                <linearGradient id="mSkinShadow" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#bd8460" />
+                  <stop offset="100%" stop-color="#a8704e" />
+                </linearGradient>
+                <linearGradient id="mHair" x1="0" y1="0" x2="0.8" y2="1">
+                  <stop offset="0%" stop-color="#282b33" />
+                  <stop offset="55%" stop-color="#191b22" />
+                  <stop offset="100%" stop-color="#0f1116" />
+                </linearGradient>
+                <linearGradient id="mBlazer" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stop-color="#26384d" />
+                  <stop offset="100%" stop-color="#172230" />
+                </linearGradient>
+                <linearGradient id="mIris" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#403227" />
+                  <stop offset="70%" stop-color="#211812" />
+                  <stop offset="100%" stop-color="#120d0a" />
+                </linearGradient>
+
+                <radialGradient id="blushGrad" cx="50%" cy="50%" r="50%">
+                  <stop offset="0%" stop-color="#e47c73" stop-opacity="0.34" />
+                  <stop offset="100%" stop-color="#e47c73" stop-opacity="0" />
+                </radialGradient>
+
+                <clipPath id="mouthClip">
+                  <ellipse id="mouthClipShape" cx="160" cy="212" rx="22" ry="6" />
+                </clipPath>
+                <clipPath id="eyeClip">
+                  <ellipse cx="0" cy="0" rx="14" ry="9.5" />
+                </clipPath>
+              </defs>
+
+              <!-- Torso / Shoulders (breathing group) -->
+              <g id="torsoGroup" class="avatar-breathe">
+                <!-- Female back hair layer -->
+                <g id="fBackHair" class="avatar-hair-sway">
+                  <path d="M90 120 C76 168 74 226 88 278 C100 286 116 286 128 282 L128 190 Z" fill="url(#fHair)" />
+                  <path d="M230 120 C244 168 246 226 232 278 C220 286 204 286 192 282 L192 190 Z" fill="url(#fHair)" />
+                </g>
+
+                <!-- Shoulders & Outfit -->
+                <path id="outfitOuter" d="M62 360 C68 292 98 272 132 264 L188 264 C222 272 252 292 258 360 Z" fill="url(#fBlazer)" />
+                <!-- Inner Shirt / Kurta Collar -->
+                <path id="outfitInner" d="M128 264 L160 338 L192 264 Z" fill="#edf2f5" />
+                <!-- Lapels -->
+                <path id="lapelLeft" d="M125 266 L108 308 L138 336 L154 316 Z" fill="#173b48" />
+                <path id="lapelRight" d="M195 266 L212 308 L182 336 L166 316 Z" fill="#173b48" />
+                <!-- Male Tie / Female Pendant -->
+                <g id="mTie" opacity="0">
+                  <path d="M153 278 L167 278 L163 292 L157 292 Z" fill="#2c6f7e" />
+                  <path d="M157 292 L163 292 L171 356 L160 364 L149 356 Z" fill="#215a68" />
+                </g>
+                <g id="fPendant" opacity="1">
+                  <path d="M142 267 Q160 296 178 267" fill="none" stroke="#d8b46d" stroke-width="1.6" />
+                  <circle cx="160" cy="285" r="3.8" fill="#e6c478" stroke="#b99043" stroke-width="0.9" />
+                </g>
+
+                <!-- Articulated Hand Gesture (Right side) -->
+                <g id="gestureHand" transform="translate(248 338) rotate(12)" opacity="0.96">
+                  <rect id="sleeveForearm" x="-16" y="0" width="32" height="58" rx="14" fill="url(#fBlazer)" />
+                  <circle id="handPalm" cx="0" cy="-6" r="14" fill="url(#fSkin)" />
+                  <rect id="finger1" x="-11" y="-22" width="5.5" height="16" rx="2.8" fill="url(#fSkin)" />
+                  <rect id="finger2" x="-4" y="-25" width="5.5" height="19" rx="2.8" fill="url(#fSkin)" />
+                  <rect id="finger3" x="3" y="-23" width="5.5" height="17" rx="2.8" fill="url(#fSkin)" />
+                  <rect id="finger4" x="9.5" y="-19" width="5" height="13" rx="2.5" fill="url(#fSkin)" />
+                </g>
+
+                <!-- Neck -->
+                <path id="neckShape" d="M142 228 L178 228 L182 276 Q160 288 138 276 Z" fill="url(#fSkin)" />
+                <path id="neckShadow" d="M142 228 Q160 249 178 228 L179 246 Q160 264 141 246 Z" fill="url(#fSkinShadow)" opacity="0.45" />
+              </g>
+
+              <!-- Head Group (nods, tilts, tracks cursor) -->
+              <g id="headGroup" transform="translate(0, 0)">
+                <!-- Ears -->
+                <ellipse id="earLeft" cx="101" cy="166" rx="10" ry="16" fill="url(#fSkin)" />
+                <ellipse id="earRight" cx="219" cy="166" rx="10" ry="16" fill="url(#fSkin)" />
+                <path d="M98 160 Q95 166 100 173" fill="none" stroke="#c38767" stroke-width="1.5" opacity="0.6" />
+                <path d="M222 160 Q225 166 220 173" fill="none" stroke="#c38767" stroke-width="1.5" opacity="0.6" />
+
+                <!-- Female Earrings -->
+                <g id="fEarrings">
+                  <circle cx="98" cy="182" r="4.2" fill="#e5c174" stroke="#b68f40" stroke-width="1" />
+                  <circle cx="222" cy="182" r="4.2" fill="#e5c174" stroke="#b68f40" stroke-width="1" />
+                </g>
+
+                <!-- Face Base -->
+                <path id="faceShape" d="M104 142 C104 88 132 72 160 72 C188 72 216 88 216 142 C216 196 192 238 160 242 C128 238 104 196 104 142 Z" fill="url(#fSkin)" />
+
+                <!-- Subtle Jaw / Temple Shading -->
+                <path d="M108 175 C116 218 138 236 160 239 C182 236 204 218 212 175 C200 212 180 227 160 229 C140 227 120 212 108 175 Z" fill="url(#fSkinShadow)" opacity="0.28" />
+
+                <!-- Cheeks Blush -->
+                <ellipse cx="126" cy="182" rx="18" ry="10" fill="url(#blushGrad)" id="blushLeft" />
+                <ellipse cx="194" cy="182" rx="18" ry="10" fill="url(#blushGrad)" id="blushRight" />
+
+                <!-- Nose -->
+                <path id="noseBridge" d="M160 151 C159 166 156 177 153 183 C156 186 164 186 167 183" fill="none" stroke="#c38462" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity="0.72" />
+                <ellipse cx="155" cy="183.5" rx="2.4" ry="1.3" fill="#ad6d4d" opacity="0.32" />
+                <ellipse cx="165" cy="183.5" rx="2.4" ry="1.3" fill="#ad6d4d" opacity="0.32" />
+
+                <!-- Bindi (Subtle cultural touch for Anya) -->
+                <circle id="fBindi" cx="160" cy="133" r="2.3" fill="#8e2c3e" opacity="0.82" />
+
+                <!-- Eyes -->
+                <g id="eyesGroup">
+                  <!-- Left Eye -->
+                  <g id="leftEye" transform="translate(133, 155)">
+                    <g clip-path="url(#eyeClip)">
+                      <ellipse cx="0" cy="0" rx="14" ry="9.5" fill="#fffdfc" />
+                      <g id="leftPupil">
+                        <circle cx="0" cy="0" r="6.8" fill="url(#fIris)" id="leftIrisShape" />
+                        <circle cx="0" cy="0" r="3.2" fill="#0d0a09" />
+                        <circle cx="-2.4" cy="-2.4" r="2" fill="#ffffff" opacity="0.92" />
+                        <circle cx="2" cy="2" r="0.9" fill="#ffffff" opacity="0.55" />
+                      </g>
+                      <!-- Upper Eyelid for natural blinking -->
+                      <rect id="leftLid" x="-15" y="-11" width="30" height="0" fill="url(#fSkin)" />
+                    </g>
+                    <path id="leftLash" d="M-15 -1 C-8 -11 8 -11 15 -1" fill="none" stroke="#1e1513" stroke-width="3" stroke-linecap="round" />
+                  </g>
+
+                  <!-- Right Eye -->
+                  <g id="rightEye" transform="translate(187, 155)">
+                    <g clip-path="url(#eyeClip)">
+                      <ellipse cx="0" cy="0" rx="14" ry="9.5" fill="#fffdfc" />
+                      <g id="rightPupil">
+                        <circle cx="0" cy="0" r="6.8" fill="url(#fIris)" id="rightIrisShape" />
+                        <circle cx="0" cy="0" r="3.2" fill="#0d0a09" />
+                        <circle cx="-2.4" cy="-2.4" r="2" fill="#ffffff" opacity="0.92" />
+                        <circle cx="2" cy="2" r="0.9" fill="#ffffff" opacity="0.55" />
+                      </g>
+                      <rect id="rightLid" x="-15" y="-11" width="30" height="0" fill="url(#fSkin)" />
+                    </g>
+                    <path id="rightLash" d="M-15 -1 C-8 -11 8 -11 15 -1" fill="none" stroke="#1e1513" stroke-width="3" stroke-linecap="round" />
+                  </g>
+
+                  <!-- Eyebrows (expression animated) -->
+                  <path id="browLeft" d="M117 139 Q132 132 146 138" fill="none" stroke="#241917" stroke-width="3.2" stroke-linecap="round" />
+                  <path id="browRight" d="M174 138 Q188 132 203 139" fill="none" stroke="#241917" stroke-width="3.2" stroke-linecap="round" />
+
+                  <!-- Optional Male Glasses (scholarly PhD vibe) -->
+                  <g id="mGlasses" opacity="0">
+                    <rect x="115" y="143" width="36" height="24" rx="7" fill="none" stroke="#2c3340" stroke-width="2.4" />
+                    <rect x="169" y="143" width="36" height="24" rx="7" fill="none" stroke="#2c3340" stroke-width="2.4" />
+                    <path d="M151 153 Q160 149 169 153" fill="none" stroke="#2c3340" stroke-width="2.2" />
+                    <line x1="103" y1="152" x2="115" y2="152" stroke="#2c3340" stroke-width="2.2" />
+                    <line x1="205" y1="152" x2="217" y2="152" stroke="#2c3340" stroke-width="2.2" />
+                  </g>
+                </g>
+
+                <!-- Real-Time Lip-Sync Mouth Rig (Multiple Visemes + Teeth + Tongue) -->
+                <g id="mouthGroup">
+                  <!-- Outer shadow -->
+                  <path id="mouthBacking" d="M141 212 Q160 218 179 212 Q160 214 141 212 Z" fill="#632325" opacity="0" />
+                  <!-- Clipped oral cavity -->
+                  <g clip-path="url(#mouthClip)">
+                    <rect x="130" y="195" width="60" height="40" fill="#4b171b" />
+                    <!-- Upper Teeth -->
+                    <rect id="upperTeeth" x="143" y="201" width="34" height="8" rx="2.5" fill="#f7f4f0" />
+                    <!-- Tongue -->
+                    <ellipse id="tongueShape" cx="160" cy="222" rx="14" ry="8" fill="#d96b70" />
+                    <!-- Lower Teeth -->
+                    <rect id="lowerTeeth" x="146" y="220" width="28" height="6" rx="2" fill="#efeae3" opacity="0.6" />
+                  </g>
+                  <!-- Upper & Lower Lip Contours -->
+                  <path id="upperLip" d="M141 212 Q151 206 160 209 Q169 206 179 212" fill="none" stroke="#b35455" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" />
+                  <path id="lowerLip" d="M142 212 Q160 219 178 212" fill="none" stroke="#c76969" stroke-width="3.4" stroke-linecap="round" />
+                  <path id="smileCrease" d="M137 210 Q140 213 142 212 M183 210 Q180 213 178 212" fill="none" stroke="#b97b5d" stroke-width="1.3" opacity="0.55" stroke-linecap="round" />
+                </g>
+
+                <!-- Front Hair: Female (Anya) -->
+                <g id="fFrontHair">
+                  <path d="M98 148 C96 86 126 60 164 60 C200 60 226 88 223 152 C217 120 204 100 184 96 C168 106 142 114 118 118 C108 124 102 135 98 148 Z" fill="url(#fHair)" />
+                  <path d="M126 94 C146 78 176 78 196 92" fill="none" stroke="url(#fHairShine)" stroke-width="10" stroke-linecap="round" />
+                  <path d="M99 138 C98 175 103 204 109 220 C110 198 109 162 114 134 Z" fill="url(#fHair)" />
+                  <path d="M221 138 C222 175 217 204 211 220 C210 198 211 162 206 134 Z" fill="url(#fHair)" />
+                </g>
+
+                <!-- Front Hair: Male (Aryan) -->
+                <g id="mFrontHair" opacity="0">
+                  <path d="M101 140 C99 90 120 62 162 60 C200 58 223 86 220 140 C214 116 202 102 184 98 C166 94 146 92 128 104 C114 112 107 124 101 140 Z" fill="url(#mHair)" />
+                  <path d="M114 78 C134 52 176 52 202 74 C180 68 150 68 126 84 Z" fill="#3a3f4b" opacity="0.55" />
+                  <path d="M102 132 L109 160 L105 162 L98 140 Z" fill="url(#mHair)" />
+                  <path d="M218 132 L211 160 L215 162 L222 140 Z" fill="url(#mHair)" />
+                  <!-- Subtle stubble / jaw definition -->
+                  <path d="M126 218 Q160 242 194 218 Q160 232 126 218 Z" fill="#3f332c" opacity="0.16" />
+                </g>
+              </g>
+            </svg>
+          </div>
+
+          <!-- Live Subtitle Strip (clean non-overlapping bar below stage) -->
+          <div class="px-3.5 py-2.5 border-t border-[var(--border)] soft-sub-bg">
+            <div id="liveCaption" class="text-xs leading-relaxed text-center text-[var(--foreground)] min-h-[2.25rem] flex items-center justify-center">
+              नमस्ते! मैं आन्या हूँ। नीचे “बोलकर पूछें” दबाएँ या लिखकर पूछें — या “सिखाएँ” टैब से मुझे कुछ नया सिखाएँ।
+            </div>
+          </div>
+
+          <!-- Real-Time Lip-Sync Waveform & Viseme Readout -->
+          <div class="px-3.5 py-2.5 border-t border-[var(--border)] flex items-center justify-between gap-3">
+            <div class="flex items-center gap-1 h-7 flex-1" id="waveformBars" aria-hidden="true">
+              <span class="viseme-bar w-1.5 rounded-full bg-[var(--primary)] opacity-35" style="height:6px"></span>
+              <span class="viseme-bar w-1.5 rounded-full bg-[var(--primary)] opacity-40" style="height:9px"></span>
+              <span class="viseme-bar w-1.5 rounded-full bg-[var(--primary)] opacity-45" style="height:6px"></span>
+              <span class="viseme-bar w-1.5 rounded-full bg-[var(--primary)] opacity-50" style="height:12px"></span>
+              <span class="viseme-bar w-1.5 rounded-full bg-[var(--primary)] opacity-45" style="height:8px"></span>
+              <span class="viseme-bar w-1.5 rounded-full bg-[var(--primary)] opacity-40" style="height:10px"></span>
+              <span class="viseme-bar w-1.5 rounded-full bg-[var(--primary)] opacity-35" style="height:6px"></span>
+              <span class="viseme-bar w-1.5 rounded-full bg-[var(--primary)] opacity-40" style="height:8px"></span>
+              <span class="viseme-bar w-1.5 rounded-full bg-[var(--primary)] opacity-45" style="height:6px"></span>
+              <span class="viseme-bar w-1.5 rounded-full bg-[var(--primary)] opacity-40" style="height:10px"></span>
+            </div>
+            <div class="text-xs font-mono tabular-nums text-[var(--muted-foreground)] shrink-0">
+              विज़ीम: <span id="visemeCode" class="font-semibold text-[var(--foreground)]">REST</span>
+            </div>
+          </div>
+
+          <!-- Strict Non-Overlapping Turn-Taking Control Bar -->
+          <div class="px-3.5 pb-3.5 pt-2 border-t border-[var(--border)] space-y-2.5">
+            <div class="flex items-center justify-between gap-2 text-xs">
+              <span class="font-medium text-[var(--muted-foreground)]">टर्न-टेकिंग (एक बार में एक ही काम)</span>
+              <span id="gapReadout" class="font-mono tabular-nums text-[var(--foreground)]">गैप: 600ms</span>
+            </div>
+
+            <!-- 5-Step Mini State Rail -->
+            <div class="grid grid-cols-5 gap-1 text-center text-xs" id="miniStateRail" aria-live="polite">
+              <div data-fsm="LISTENING" class="py-1 px-0.5 rounded-md border border-[var(--border)] text-[var(--muted-foreground)] truncate">सुनना</div>
+              <div data-fsm="GAP_AFTER_LISTEN" class="py-1 px-0.5 rounded-md border border-[var(--border)] text-[var(--muted-foreground)] truncate">गैप</div>
+              <div data-fsm="WORKING" class="py-1 px-0.5 rounded-md border border-[var(--border)] text-[var(--muted-foreground)] truncate">टास्क</div>
+              <div data-fsm="SPEAKING" class="py-1 px-0.5 rounded-md border border-[var(--border)] text-[var(--muted-foreground)] truncate">बोलना</div>
+              <div data-fsm="GAP_AFTER_SPEAK" class="py-1 px-0.5 rounded-md border border-[var(--border)] text-[var(--muted-foreground)] truncate">गैप</div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="grid grid-cols-3 gap-2">
+              <button id="btnListen" type="button" class="col-span-2 py-2.5 px-3 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold text-sm flex items-center justify-center gap-2 cursor-pointer transition-opacity hover:opacity-92 disabled:opacity-45 disabled:cursor-not-allowed">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
+                  <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+                  <line x1="12" y1="19" x2="12" y2="22" />
+                </svg>
+                <span id="btnListenText">बोलकर पूछें</span>
+              </button>
+              <button id="btnStopTurn" type="button" class="py-2.5 px-2.5 rounded-xl border border-[var(--border)] bg-[var(--background)] soft-hover text-xs font-semibold cursor-pointer">
+                रोकें
+              </button>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted-foreground)] pt-0.5">
+              <label class="inline-flex items-center gap-2 cursor-pointer">
+                <input id="chkAutoTurn" type="checkbox" class="accent-[var(--primary)] w-3.5 h-3.5" />
+                <span>हैंड्स-फ्री टर्न लूप</span>
+              </label>
+              <label class="inline-flex items-center gap-2 cursor-pointer">
+                <input id="chkVoiceOut" type="checkbox" checked class="accent-[var(--primary)] w-3.5 h-3.5" />
+                <span>आवाज़ + लिप-सिंक</span>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <!-- Compact Quick Memory Summary -->
+        <div class="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-3 grid grid-cols-3 gap-2 text-center">
+          <div>
+            <div id="statTotal" class="text-base font-semibold tabular-nums text-[var(--foreground)]">0</div>
+            <div class="text-xs text-[var(--muted-foreground)]">कुल स्मृतियाँ</div>
+          </div>
+          <div class="border-x border-[var(--border)]">
+            <div id="statCorrections" class="text-base font-semibold tabular-nums text-[var(--success)]">0</div>
+            <div class="text-xs text-[var(--muted-foreground)]">सुधार (सिखाए)</div>
+          </div>
+          <div>
+            <div id="statCurious" class="text-base font-semibold tabular-nums text-[var(--warning)]">0</div>
+            <div class="text-xs text-[var(--muted-foreground)]">पूछना बाकी</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- RIGHT: Tabbed Workspace -->
+      <section class="lg:col-span-7 xl:col-span-8 flex flex-col rounded-2xl border border-[var(--border)] bg-[var(--card)] overflow-hidden min-w-0">
+        <!-- Tab Bar -->
+        <div role="tablist" aria-label="स्टूडियो अनुभाग" class="flex overflow-x-auto no-scrollbar border-b border-[var(--border)] soft-sub-bg">
+          <button role="tab" id="tab-chat" aria-selected="true" aria-controls="panel-chat" type="button" class="tab-btn px-4 py-3 text-xs sm:text-sm font-medium border-b-2 border-transparent whitespace-nowrap cursor-pointer text-[var(--muted-foreground)]">
+            बातचीत (Chat)
+          </button>
+          <button role="tab" id="tab-teach" aria-selected="false" aria-controls="panel-teach" type="button" class="tab-btn px-4 py-3 text-xs sm:text-sm font-medium border-b-2 border-transparent whitespace-nowrap cursor-pointer text-[var(--muted-foreground)]">
+            सिखाएँ (Teach)
+          </button>
+          <button role="tab" id="tab-memory" aria-selected="false" aria-controls="panel-memory" type="button" class="tab-btn px-4 py-3 text-xs sm:text-sm font-medium border-b-2 border-transparent whitespace-nowrap cursor-pointer text-[var(--muted-foreground)]">
+            याददाश्त (Memory)
+          </button>
+          <button role="tab" id="tab-algo" aria-selected="false" aria-controls="panel-algo" type="button" class="tab-btn px-4 py-3 text-xs sm:text-sm font-medium border-b-2 border-transparent whitespace-nowrap cursor-pointer text-[var(--muted-foreground)]">
+            एल्गोरिदम और FSM
+          </button>
+        </div>
+
+        <!-- TAB 1: CHAT -->
+        <div role="tabpanel" id="panel-chat" aria-labelledby="tab-chat" class="flex flex-col flex-1">
+          <!-- Suggested Prompts -->
+          <div class="px-3.5 py-2.5 border-b border-[var(--border)] flex gap-1.5 overflow-x-auto no-scrollbar">
+            <button type="button" data-prompt="क्वांटम कंप्यूटिंग को आसान हिंदी में समझाओ" class="quick-chip shrink-0 text-xs px-2.5 py-1.5 rounded-full border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] cursor-pointer text-[var(--foreground)]">
+              क्वांटम कंप्यूटिंग समझाओ
+            </button>
+            <button type="button" data-prompt="Python में Binary Search का कोड लिखो" class="quick-chip shrink-0 text-xs px-2.5 py-1.5 rounded-full border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] cursor-pointer text-[var(--foreground)]">
+              Binary Search कोड
+            </button>
+            <button type="button" data-prompt="तुम गलत जवाब से कैसे सीखते हो?" class="quick-chip shrink-0 text-xs px-2.5 py-1.5 rounded-full border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] cursor-pointer text-[var(--foreground)]">
+              कैसे सीखते हो?
+            </button>
+            <button type="button" data-prompt="आलोक नगर में मौसम का खास रहस्य क्या है?" class="quick-chip shrink-0 text-xs px-2.5 py-1.5 rounded-full border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] cursor-pointer text-[var(--foreground)]">
+              अनजान प्रश्न आज़माएँ
+            </button>
+          </div>
+
+          <!-- Messages Feed -->
+          <div id="chatMessages" class="soft-scroll p-3.5 sm:p-4 space-y-3.5 overflow-y-auto max-h-[500px] min-h-[340px]"></div>
+
+          <!-- Composer -->
+          <form id="chatForm" class="p-3 sm:p-3.5 border-t border-[var(--border)] soft-sub-bg space-y-2">
+            <div class="flex gap-2 items-end">
+              <label for="chatInput" class="sr-only">अपना सवाल या सिखाने वाली बात लिखें</label>
+              <textarea id="chatInput" rows="2" placeholder="कुछ पूछें, कोड माँगें, या सीधे सिखाएँ (उदा.: 'गलत है, सही जवाब है: ...' या 'याद रखो कि ...')" class="flex-1 resize-none rounded-xl border border-[var(--border)] bg-[var(--background)] px-3 py-2 text-sm text-[var(--foreground)] placeholder:text-[var(--placeholder)]"></textarea>
+              <button id="btnSendChat" type="submit" class="px-4 py-2.5 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] text-sm font-semibold cursor-pointer hover:opacity-92 disabled:opacity-45 disabled:cursor-not-allowed shrink-0">
+                भेजें
+              </button>
+            </div>
+            <p class="text-xs text-[var(--muted-foreground)] flex flex-wrap items-center justify-between gap-2">
+              <span>टिप: जवाब के नीचे <strong>👎 सुधारें</strong> दबाकर तुरंत सही जवाब सिखा सकते हैं।</span>
+              <span id="chatTurnNotice" class="font-medium text-[var(--primary)]"></span>
+            </p>
+          </form>
+        </div>
+
+        <!-- TAB 2: TEACH STUDIO -->
+        <div role="tabpanel" id="panel-teach" aria-labelledby="tab-teach" hidden class="p-4 sm:p-5 space-y-5">
+          <div class="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 class="text-base font-semibold text-[var(--foreground)]">आसान टीच स्टूडियो — मुझे कुछ भी सिखाएँ</h2>
+              <p class="text-xs sm:text-sm text-[var(--muted-foreground)] mt-0.5">
+                टेक्स्ट, आवाज़, कोडिंग या चित्र/विज़ुअल से जो भी सिखाएँगे वह सीधे ऑफ़लाइन याददाश्त में सेव होगा और अगली बार उसी समझ के साथ जवाब मिलेगा।
+              </p>
+            </div>
+            <button id="btnVoiceTeach" type="button" class="px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] text-xs font-medium cursor-pointer flex items-center gap-1.5 shrink-0">
+              <span>🎙 बोलकर सिखाएँ</span>
+            </button>
+          </div>
+
+          <!-- Active Curiosity Queue -->
+          <div id="curiositySection" class="rounded-xl curiosity-box p-3.5 space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="text-xs sm:text-sm font-semibold text-[var(--foreground)]">AI के अनजान सवाल (आपसे सीखना चाहता है)</h3>
+              <span id="curiosityCountPill" class="text-xs px-2 py-0.5 rounded-full bg-[var(--card)] border border-[var(--border)] tabular-nums">0</span>
+            </div>
+            <div id="curiosityList" class="space-y-2 text-xs"></div>
+          </div>
+
+          <!-- Teaching Mode Selector -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2" id="teachTypeButtons" role="radiogroup" aria-label="सिखाने का तरीका चुनें">
+            <button type="button" data-teach-type="fact" aria-checked="true" class="teach-type-btn teach-active py-2 px-2.5 rounded-xl border border-[var(--border)] text-xs cursor-pointer">
+              ज्ञान / तथ्य
+            </button>
+            <button type="button" data-teach-type="behavior" aria-checked="false" class="teach-type-btn py-2 px-2.5 rounded-xl border border-[var(--border)] bg-[var(--background)] text-xs font-medium cursor-pointer">
+              बातचीत का तरीका
+            </button>
+            <button type="button" data-teach-type="code" aria-checked="false" class="teach-type-btn py-2 px-2.5 rounded-xl border border-[var(--border)] bg-[var(--background)] text-xs font-medium cursor-pointer">
+              कोडिंग स्किल
+            </button>
+            <button type="button" data-teach-type="visual" aria-checked="false" class="teach-type-btn py-2 px-2.5 rounded-xl border border-[var(--border)] bg-[var(--background)] text-xs font-medium cursor-pointer">
+              विज़ुअल / इमेज
+            </button>
+          </div>
+
+          <!-- Teach Form -->
+          <form id="teachForm" class="space-y-3 rounded-xl border border-[var(--border)] bg-[var(--background)] p-4">
+            <input type="hidden" id="teachTypeInput" value="fact" />
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div class="space-y-1">
+                <label for="teachQuestion" class="block text-xs font-medium text-[var(--foreground)]">सवाल / ट्रिगर (जब कोई यह पूछे या कहे)</label>
+                <input id="teachQuestion" type="text" required placeholder="उदा.: Python में list sort कैसे करें?" class="w-full rounded-lg border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-sm text-[var(--foreground)]" />
+              </div>
+              <div class="space-y-1">
+                <label for="teachTags" class="block text-xs font-medium text-[var(--foreground)]">टैग / विषय (कॉमा से अलग)</label>
+                <input id="teachTags" type="text" placeholder="उदा.: python, sorting, coding" class="w-full rounded-lg border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-sm text-[var(--foreground)]" />
+              </div>
+            </div>
+
+            <div class="space-y-1">
+              <label for="teachAnswer" class="block text-xs font-medium text-[var(--foreground)]">सही जवाब / समझदारी (PhD-स्टाइल स्पष्ट व्याख्या)</label>
+              <textarea id="teachAnswer" rows="3" required placeholder="बताएँ कि सही जवाब क्या है, क्यों है, और कैसे समझाना है..." class="w-full rounded-lg border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-sm text-[var(--foreground)]"></textarea>
+            </div>
+
+            <!-- Code Extra Fields -->
+            <div id="teachCodeBlock" hidden class="space-y-2 pt-1 border-t border-[var(--border)]">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <label for="teachCodeSnippet" class="text-xs font-medium text-[var(--foreground)]">कोड स्निपेट (इसे बाद में AI याद करके लागू करेगा)</label>
+                <select id="teachCodeLang" aria-label="प्रोग्रामिंग भाषा" class="rounded-lg border border-[var(--border)] bg-[var(--card)] px-2 py-1 text-xs text-[var(--foreground)]">
+                  <option value="python">Python</option>
+                  <option value="javascript">JavaScript</option>
+                  <option value="kotlin">Kotlin</option>
+                  <option value="html">HTML/CSS</option>
+                  <option value="java">Java</option>
+                  <option value="cpp">C++</option>
+                </select>
+              </div>
+              <textarea id="teachCodeSnippet" rows="5" spellcheck="false" placeholder="def example():&#10;    return 'learned offline!'" class="w-full font-mono text-xs rounded-lg border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-[var(--foreground)]"></textarea>
+            </div>
+
+            <!-- Visual Extra Fields -->
+            <div id="teachVisualBlock" hidden class="space-y-2 pt-1 border-t border-[var(--border)]">
+              <label for="teachImageFile" class="block text-xs font-medium text-[var(--foreground)]">इमेज या डायग्राम अपलोड करें (पूरी तरह आपके ब्राउज़र में रहती है)</label>
+              <input id="teachImageFile" type="file" accept="image/*" class="block w-full text-xs text-[var(--muted-foreground)] file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-[var(--primary)] file:text-[var(--primary-foreground)] file:text-xs file:font-medium cursor-pointer" />
+              <div id="teachImagePreviewWrap" hidden class="flex items-start gap-3 pt-2">
+                <img id="teachImagePreview" alt="अपलोड की गई सीखने की छवि" class="w-24 h-24 object-cover rounded-lg border border-[var(--border)]" />
+                <div class="text-xs text-[var(--muted-foreground)] space-y-1.5">
+                  <p id="teachImageInfo">इमेज लोड हो गई।</p>
+                  <button id="btnAnalyzeImageGemini" type="button" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] hover:border-[var(--primary)] cursor-pointer text-xs font-medium">
+                    Gemini Vision से व्याख्या निकालें (ऑनलाइन)
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <label class="inline-flex items-center gap-2 text-xs text-[var(--muted-foreground)] cursor-pointer">
+                <input id="teachPriority" type="checkbox" checked class="accent-[var(--primary)]" />
+                <span>इसे उच्च-प्राथमिकता (सही नियम) के रूप में लॉक करें</span>
+              </label>
+              <button type="submit" class="px-4 py-2 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] text-sm font-semibold cursor-pointer hover:opacity-92">
+                याददाश्त में सिखाएँ
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <!-- TAB 3: OFFLINE MEMORY & DISTILLATION -->
+        <div role="tabpanel" id="panel-memory" aria-labelledby="tab-memory" hidden class="p-4 sm:p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base font-semibold text-[var(--foreground)]">ऑफ़लाइन ज्ञानकोश और डिस्टिलेशन</h2>
+              <p class="text-xs text-[var(--muted-foreground)]">IndexedDB में स्थानीय रूप से सुरक्षित — इंटरनेट बंद होने पर भी याद रहता है।</p>
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              <button id="btnExportMemory" type="button" class="px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs font-medium cursor-pointer hover:border-[var(--primary)]">
+                Export (.json)
+              </button>
+              <label class="px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs font-medium cursor-pointer hover:border-[var(--primary)] inline-block">
+                Import (.json)
+                <input id="inputImportMemory" type="file" accept="application/json,.json" hidden />
+              </label>
+            </div>
+          </div>
+
+          <!-- Gemini / Local LLM Batch Distiller -->
+          <div class="rounded-xl border border-[var(--border)] bg-[var(--background)] p-3.5 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 class="text-xs sm:text-sm font-semibold text-[var(--foreground)]">ऑनलाइन ज्ञान को ऑफ़लाइन करें (Batch Knowledge Distiller)</h3>
+              <span class="text-xs text-[var(--muted-foreground)]">Gemini API या Local LLM कनेक्ट होने पर</span>
+            </div>
+            <div class="flex flex-col sm:flex-row gap-2">
+              <input id="distillTopicsInput" type="text" placeholder="विषय लिखें (कॉमा से अलग): जैसे Transformer Architecture, Quantum Entanglement, CRISPR" class="flex-1 rounded-lg border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-xs sm:text-sm text-[var(--foreground)]" />
+              <button id="btnRunDistill" type="button" class="px-3.5 py-2 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold cursor-pointer whitespace-nowrap disabled:opacity-50">
+                ऑफ़लाइन सीखें
+              </button>
+            </div>
+            <p id="distillStatus" class="text-xs text-[var(--muted-foreground)]">बिना API के आप "सिखाएँ" टैब से या Export/Import पैक से ज्ञान जोड़ सकते हैं।</p>
+          </div>
+
+          <!-- Search & Filter -->
+          <div class="flex flex-col sm:flex-row gap-2">
+            <input id="memorySearch" type="search" placeholder="याददाश्त में खोजें..." class="flex-1 rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 py-2 text-sm text-[var(--foreground)]" />
+            <select id="memoryFilter" aria-label="श्रेणी फ़िल्टर" class="rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 py-2 text-sm text-[var(--foreground)]">
+              <option value="all">सभी श्रेणियाँ</option>
+              <option value="correction">सुधार नियम (Priority)</option>
+              <option value="fact">ज्ञान / तथ्य</option>
+              <option value="code">कोडिंग स्किल</option>
+              <option value="behavior">बातचीत का तरीका</option>
+              <option value="visual">विज़ुअल कॉन्सेप्ट</option>
+              <option value="distilled">ऑनलाइन से कैश्ड</option>
+            </select>
+          </div>
+
+          <div id="memoryList" class="soft-scroll space-y-2.5 max-h-[420px] overflow-y-auto pr-1"></div>
+        </div>
+
+        <!-- TAB 4: ALGORITHM & LIVE FSM -->
+        <div role="tabpanel" id="panel-algo" aria-labelledby="tab-algo" hidden class="p-4 sm:p-5 space-y-5">
+          <div>
+            <h2 class="text-base font-semibold text-[var(--foreground)]">सेल्फ-लर्निंग हाइब्रिड एआई एल्गोरिदम & लाइव टर्न-टेकिंग FSM</h2>
+            <p class="text-xs sm:text-sm text-[var(--muted-foreground)] mt-0.5">जब आप बात करते हैं, तो नीचे वाला लाइव आरेख दिखाता है कि AI कभी एक साथ सुनने और टास्क करने की गलती नहीं करता।</p>
+          </div>
+
+          <!-- Live FSM Diagram SVG -->
+          <div class="rounded-xl border border-[var(--border)] bg-[var(--background)] p-3 overflow-x-auto">
+            <svg id="fsmDiagram" viewBox="0 0 760 220" class="w-full min-w-[600px] h-auto" role="img" aria-label="सख्त टर्न-टेकिंग स्टेट मशीन आरेख">
+              <defs>
+                <marker id="arrHead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--muted-foreground)" />
+                </marker>
+              </defs>
+              <!-- Edges -->
+              <path d="M108 110 L152 110" stroke="var(--muted-foreground)" stroke-width="1.8" marker-end="url(#arrHead)" />
+              <path d="M254 110 L298 110" stroke="var(--muted-foreground)" stroke-width="1.8" marker-end="url(#arrHead)" />
+              <path d="M388 110 L432 110" stroke="var(--muted-foreground)" stroke-width="1.8" marker-end="url(#arrHead)" />
+              <path d="M538 110 L582 110" stroke="var(--muted-foreground)" stroke-width="1.8" marker-end="url(#arrHead)" />
+              <path d="M684 110 L718 110 C735 110 735 182 680 182 L120 182 C72 182 72 145 72 136" fill="none" stroke="var(--muted-foreground)" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#arrHead)" />
+              <!-- Feedback arc to Learning -->
+              <path d="M485 78 C485 36 392 36 392 36" fill="none" stroke="var(--success)" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#arrHead)" />
+              <path d="M292 36 C210 36 210 72 210 78" fill="none" stroke="var(--success)" stroke-width="1.6" stroke-dasharray="4 3" />
+              <text x="380" y="200" text-anchor="middle" font-size="12" fill="var(--muted-foreground)">हैंड्स-फ्री लूप ON होने पर विराम के बाद दोबारा “सुनना” चालू — अन्यथा IDLE</text>
+
+              <!-- Nodes -->
+              <g class="fsm-node" data-node="IDLE">
+                <rect x="16" y="80" width="90" height="60" rx="12" fill="var(--card)" stroke="var(--border)" stroke-width="2" />
+                <text x="61" y="106" text-anchor="middle" font-size="13" font-weight="600" fill="var(--foreground)">IDLE</text>
+                <text x="61" y="124" text-anchor="middle" font-size="12" fill="var(--muted-foreground)">तैयार</text>
+              </g>
+
+              <g class="fsm-node" data-node="LISTENING">
+                <rect x="156" y="80" width="96" height="60" rx="12" fill="var(--card)" stroke="var(--border)" stroke-width="2" />
+                <text x="204" y="105" text-anchor="middle" font-size="12" font-weight="600" fill="var(--foreground)">LISTENING</text>
+                <text x="204" y="124" text-anchor="middle" font-size="12" fill="var(--muted-foreground)">माइक ON</text>
+              </g>
+
+              <g class="fsm-node" data-node="GAP_AFTER_LISTEN">
+                <rect x="302" y="80" width="84" height="60" rx="12" fill="var(--card)" stroke="var(--border)" stroke-width="2" />
+                <text x="344" y="105" text-anchor="middle" font-size="12" font-weight="600" fill="var(--foreground)">GAP 1</text>
+                <text x="344" y="124" text-anchor="middle" font-size="12" fill="var(--muted-foreground)">विराम</text>
+              </g>
+
+              <g class="fsm-node" data-node="WORKING">
+                <rect x="436" y="80" width="100" height="60" rx="12" fill="var(--card)" stroke="var(--border)" stroke-width="2" />
+                <text x="486" y="105" text-anchor="middle" font-size="12" font-weight="600" fill="var(--foreground)">WORKING</text>
+                <text x="486" y="124" text-anchor="middle" font-size="12" fill="var(--muted-foreground)">माइक LOCK</text>
+              </g>
+
+              <g class="fsm-node" data-node="SPEAKING">
+                <rect x="586" y="80" width="96" height="60" rx="12" fill="var(--card)" stroke="var(--border)" stroke-width="2" />
+                <text x="634" y="105" text-anchor="middle" font-size="12" font-weight="600" fill="var(--foreground)">SPEAKING</text>
+                <text x="634" y="124" text-anchor="middle" font-size="12" fill="var(--muted-foreground)">लिप-सिंक</text>
+              </g>
+
+              <g class="fsm-node" data-node="LEARNING">
+                <rect x="292" y="14" width="108" height="44" rx="10" fill="var(--card)" stroke="var(--success)" stroke-width="1.8" />
+                <text x="346" y="34" text-anchor="middle" font-size="12" font-weight="600" fill="var(--success)">LEARN LOOP</text>
+                <text x="346" y="49" text-anchor="middle" font-size="12" fill="var(--muted-foreground)">सुधार सेव</text>
+              </g>
+            </svg>
+          </div>
+
+          <!-- 7-Stage Pipeline Summary -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs sm:text-sm">
+            <div class="rounded-xl border border-[var(--border)] bg-[var(--background)] p-3.5 space-y-1">
+              <div class="font-semibold text-[var(--primary)]">1. इनपुट गेट व टर्न-लॉक (Strict Mutex)</div>
+              <p class="text-[var(--muted-foreground)] leading-relaxed">सिर्फ़ <code>LISTENING</code> में माइक खुलता है। जैसे ही यूज़र बोलना बंद करता है, माइक तुरंत लॉक होकर मानवीय विराम (<code>GAP</code>) लेता है।</p>
+            </div>
+            <div class="rounded-xl border border-[var(--border)] bg-[var(--background)] p-3.5 space-y-1">
+              <div class="font-semibold text-[var(--primary)]">2. सुधार-प्राथमिकता खोज (Correction-First RAG)</div>
+              <p class="text-[var(--muted-foreground)] leading-relaxed">यूज़र के सिखाए गए सुधार नियमों को 2.0× स्कोर मिलता है ताकि पुरानी जानकारी कभी नई सही सीख को ओवरराइड न करे।</p>
+            </div>
+            <div class="rounded-xl border border-[var(--border)] bg-[var(--background)] p-3.5 space-y-1">
+              <div class="font-semibold text-[var(--primary)]">3. हाइब्रिड दिमाग राउटर (Hybrid Router)</div>
+              <p class="text-[var(--muted-foreground)] leading-relaxed">ऑफ़लाइन ज्ञानकोश → लोकल LLM (Ollama/LM Studio) → ऑनलाइन Gemini API। हर ऑनलाइन जवाब सारांश बनकर ऑफ़लाइन सेव होता है।</p>
+            </div>
+            <div class="rounded-xl border border-[var(--border)] bg-[var(--background)] p-3.5 space-y-1">
+              <div class="font-semibold text-[var(--primary)]">4. जिज्ञासा व आत्म-समीक्षा (Self-Critique)</div>
+              <p class="text-[var(--muted-foreground)] leading-relaxed">जब कॉन्फिडेंस कम हो तो तुक्का लगाने की जगह साफ़ कहता है: “मुझे पक्का नहीं पता — क्या आप सिखाएँगे?” और सवाल को क्यू में जोड़ता है।</p>
+            </div>
+          </div>
+
+          <!-- Architecture Table -->
+          <div class="overflow-x-auto rounded-xl border border-[var(--border)]">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead class="soft-sub-bg border-b border-[var(--border)]">
+                <tr>
+                  <th class="p-2.5 font-semibold text-[var(--foreground)]">परत (Layer)</th>
+                  <th class="p-2.5 font-semibold text-[var(--foreground)]">यह वेब प्रोटोटाइप (अभी)</th>
+                  <th class="p-2.5 font-semibold text-[var(--foreground)]">पूर्ण PhD-स्तर ऑफ़लाइन सेटअप (v4.0)</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-[var(--border)] text-[var(--muted-foreground)]">
+                <tr>
+                  <td class="p-2.5 font-medium text-[var(--foreground)]">दिमाग (Brain)</td>
+                  <td class="p-2.5">ऑफ़लाइन RAG + सुधार ग्राफ़ + Ollama/Gemini कनेक्टर</td>
+                  <td class="p-2.5">Quantized Local LLM (llama.cpp / Qwen / Gemma) + LoRA + Vector DB</td>
+                </tr>
+                <tr>
+                  <td class="p-2.5 font-medium text-[var(--foreground)]">स्मृति (Memory)</td>
+                  <td class="p-2.5">IndexedDB / JSON नॉलेज पैक</td>
+                  <td class="p-2.5">SQLite-Vec + Episodic Graph + Auto-Consolidation</td>
+                </tr>
+                <tr>
+                  <td class="p-2.5 font-medium text-[var(--foreground)]">अवतार (Avatar)</td>
+                  <td class="p-2.5">आर्टिकुलेटेड SVG + 8-विज़ीम लाइव लिप-सिंक</td>
+                  <td class="p-2.5">Live2D / VRM 3D + Rhubarb/Audio-driven Blendshapes</td>
+                </tr>
+                <tr>
+                  <td class="p-2.5 font-medium text-[var(--foreground)]">आवाज़ (Voice)</td>
+                  <td class="p-2.5">Web Speech STT + TTS + टर्न-टेकिंग FSM</td>
+                  <td class="p-2.5">Sherpa-ONNX / Whisper (ऑफ़लाइन STT) + Piper / XTTS (ऑफ़लाइन TTS)</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Native Modal Settings Dialog with Light-Dismiss (closedby="any") -->
+  <dialog id="settingsDialog" class="studio-dialog" closedby="any" aria-labelledby="settingsTitle">
+    <form method="dialog" class="flex flex-col max-h-[88vh]">
+      <div class="px-5 py-4 border-b border-[var(--border)] flex items-center justify-between gap-2">
+        <h2 id="settingsTitle" class="text-base font-semibold text-[var(--foreground)]">दिमाग, API और आवाज़ सेटिंग्स</h2>
+        <button type="submit" value="close" class="w-8 h-8 rounded-lg hover:bg-[var(--background)] flex items-center justify-center cursor-pointer text-[var(--muted-foreground)]" aria-label="सेटिंग्स बंद करें">
+          ✕
+        </button>
+      </div>
+
+      <div class="p-5 overflow-y-auto soft-scroll space-y-5 text-sm">
+        <!-- Router Mode -->
+        <div class="space-y-1.5">
+          <label for="cfgMode" class="block text-xs font-semibold text-[var(--foreground)]">AI दिमाग मोड (Brain Router)</label>
+          <select id="cfgMode" class="w-full rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 py-2 text-sm text-[var(--foreground)]">
+            <option value="hybrid">हाइब्रिड स्मार्ट (सुधार → ऑफ़लाइन → लोकल LLM → Gemini → जिज्ञासा)</option>
+            <option value="offline">सिर्फ़ ऑफ़लाइन इंजन (इंटरनेट नहीं, ज़ीरो सेटअप)</option>
+            <option value="local">लोकल LLM (Ollama / LM Studio / OpenAI-compatible)</option>
+            <option value="gemini">ऑनलाइन Gemini API (+ ऑफ़लाइन ऑटो-सेव)</option>
+          </select>
+        </div>
+
+        <!-- Local LLM -->
+        <div class="rounded-xl border border-[var(--border)] bg-[var(--background)] p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-xs font-semibold text-[var(--foreground)]">लोकल LLM कनेक्टर (Ollama / LM Studio)</h3>
+            <button id="btnTestLocal" type="button" class="text-xs px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] cursor-pointer hover:border-[var(--primary)]">टेस्ट करें</button>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div class="space-y-1">
+              <label for="cfgLocalUrl" class="block text-xs text-[var(--muted-foreground)]">एंडपॉइंट URL</label>
+              <input id="cfgLocalUrl" type="url" placeholder="http://localhost:11434/v1/chat/completions" class="w-full rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 py-1.5 text-xs text-[var(--foreground)]" />
+            </div>
+            <div class="space-y-1">
+              <label for="cfgLocalModel" class="block text-xs text-[var(--muted-foreground)]">मॉडल का नाम</label>
+              <input id="cfgLocalModel" type="text" placeholder="qwen2.5:7b" class="w-full rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 py-1.5 text-xs text-[var(--foreground)]" />
+            </div>
+          </div>
+          <label class="inline-flex items-center gap-2 text-xs text-[var(--muted-foreground)] cursor-pointer">
+            <input id="cfgEnableLocal" type="checkbox" class="accent-[var(--primary)]" />
+            <span>हाइब्रिड मोड में भी लोकल LLM (Ollama/LM Studio) इस्तेमाल करें</span>
+          </label>
+          <p id="localTestStatus" class="text-xs text-[var(--muted-foreground)]">नोट: ब्राउज़र से लोकल Ollama चलाने पर <code>OLLAMA_ORIGINS=*</code> सेट रखें।</p>
+        </div>
+
+        <!-- Online Gemini API -->
+        <div class="rounded-xl border border-[var(--border)] bg-[var(--background)] p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-xs font-semibold text-[var(--foreground)]">ऑनलाइन Gemini API (आपकी निजी Key — लोकल सेव)</h3>
+            <button id="btnTestGemini" type="button" class="text-xs px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] cursor-pointer hover:border-[var(--primary)]">API टेस्ट करें</button>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div class="space-y-1">
+              <label for="cfgGeminiKey" class="block text-xs text-[var(--muted-foreground)]">Gemini API Key</label>
+              <input id="cfgGeminiKey" type="password" autocomplete="off" placeholder="AIza..." class="w-full rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 py-1.5 text-xs text-[var(--foreground)]" />
+            </div>
+            <div class="space-y-1">
+              <label for="cfgGeminiModel" class="block text-xs text-[var(--muted-foreground)]">Gemini मॉडल ID</label>
+              <input id="cfgGeminiModel" type="text" placeholder="gemini-2.5-flash" class="w-full rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 py-1.5 text-xs text-[var(--foreground)]" />
+            </div>
+          </div>
+          <label class="inline-flex items-center gap-2 text-xs text-[var(--muted-foreground)] cursor-pointer">
+            <input id="cfgAutoCache" type="checkbox" checked class="accent-[var(--primary)]" />
+            <span>ऑनलाइन मिले हर अच्छे जवाब को अपने-आप ऑफ़लाइन याददाश्त में सेव करें</span>
+          </label>
+          <p id="geminiTestStatus" class="text-xs text-[var(--muted-foreground)]">आपकी API Key सिर्फ़ इसी ब्राउज़र के localStorage में रहती है।</p>
+        </div>
+
+        <!-- Speech, Audio Engine, Turn-Taking & Avatar -->
+        <div class="rounded-xl border border-[var(--border)] bg-[var(--background)] p-3.5 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-xs font-semibold text-[var(--foreground)]">ऑडियो, आवाज़ और सुनने का इंजन</h3>
+            <button id="btnTestAudio" type="button" class="text-xs px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] cursor-pointer hover:border-[var(--primary)]">
+              🔊 ऑडियो टेस्ट करें
+            </button>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="space-y-1">
+              <label for="cfgSttEngine" class="block text-xs text-[var(--muted-foreground)]">सुनने का इंजन (STT — Android ऐप में)</label>
+              <select id="cfgSttEngine" class="w-full rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 py-1.5 text-xs text-[var(--foreground)]">
+                <option value="vosk">Vosk ऑफ़लाइन हिंदी (बंडल्ड 44 MB — बिना इंटरनेट)</option>
+                <option value="system">Android सिस्टम / Google वॉइस (Hinglish / English)</option>
+              </select>
+            </div>
+            <div class="space-y-1">
+              <label for="cfgLang" class="block text-xs text-[var(--muted-foreground)]">आवाज़ की भाषा</label>
+              <select id="cfgLang" class="w-full rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 py-1.5 text-xs text-[var(--foreground)]">
+                <option value="hi-IN">हिंदी (hi-IN)</option>
+                <option value="en-IN">English / Hinglish (en-IN)</option>
+                <option value="en-US">English US (en-US)</option>
+              </select>
+            </div>
+            <div class="space-y-1">
+              <label for="cfgGapMs" class="block text-xs text-[var(--muted-foreground)]">
+                टर्न-टेकिंग विराम (Gap): <span id="cfgGapVal" class="font-mono">600ms</span>
+              </label>
+              <input id="cfgGapMs" type="range" min="300" max="1500" step="100" value="600" class="w-full accent-[var(--primary)]" />
+            </div>
+            <div class="space-y-1">
+              <label for="cfgRate" class="block text-xs text-[var(--muted-foreground)]">
+                बोलने की गति: <span id="cfgRateVal" class="font-mono">1.0×</span>
+              </label>
+              <input id="cfgRate" type="range" min="0.75" max="1.35" step="0.05" value="1.0" class="w-full accent-[var(--primary)]" />
+            </div>
+          </div>
+          <div class="flex flex-wrap gap-x-5 gap-y-2 pt-1">
+            <label class="inline-flex items-center gap-2 text-xs text-[var(--foreground)] cursor-pointer">
+              <input id="cfgChimes" type="checkbox" checked class="accent-[var(--primary)]" />
+              <span>टर्न-टेकिंग ऑडियो चाइम (सुनना/सोचना/सीखना बीप)</span>
+            </label>
+            <label class="inline-flex items-center gap-2 text-xs text-[var(--foreground)] cursor-pointer">
+              <input id="cfgPreferOffline" type="checkbox" checked class="accent-[var(--primary)]" />
+              <span>सिस्टम वॉइस में भी ऑफ़लाइन प्राथमिकता</span>
+            </label>
+            <label class="inline-flex items-center gap-2 text-xs text-[var(--foreground)] cursor-pointer">
+              <input id="cfgMaleGlasses" type="checkbox" checked class="accent-[var(--primary)]" />
+              <span>आर्यन (Male) को विद्वान चश्मा पहनाएँ</span>
+            </label>
+          </div>
+          <p id="audioStatusText" class="text-xs text-[var(--muted-foreground)]">ऑडियो इंजन जाँचने के लिए “ऑडियो टेस्ट करें” दबाएँ।</p>
+        </div>
+
+        <div class="pt-2 border-t border-[var(--border)] flex flex-wrap items-center justify-between gap-2">
+          <button id="btnResetDefaults" type="button" class="text-xs px-3 py-1.5 rounded-lg danger-outline-btn cursor-pointer">
+            स्टार्टर याददाश्त रीसेट करें
+          </button>
+          <div class="flex gap-2">
+            <button id="btnSaveSettings" type="button" class="px-4 py-2 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold cursor-pointer">
+              सेव करें
+            </button>
+          </div>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // ============================================================
+      // 1. PERSISTENT STORAGE (IndexedDB with localStorage fallback)
+      // ============================================================
+      const DB_NAME = 'JigyasaHybridAI_v1';
+      const STORE_NAME = 'kv';
+      const SETTINGS_KEY = 'jigyasa_settings_v1';
+      const MEMORY_KEY = 'jigyasa_memories_v1';
+      const CURIOUS_KEY = 'jigyasa_curious_v1';
+
+      const idb = {
+        dbPromise: null,
+        open() {
+          if (this.dbPromise) return this.dbPromise;
+          this.dbPromise = new Promise((resolve) => {
+            if (!('indexedDB' in window)) return resolve(null);
+            try {
+              const req = indexedDB.open(DB_NAME, 1);
+              req.onupgradeneeded = () => {
+                const db = req.result;
+                if (!db.objectStoreNames.contains(STORE_NAME)) {
+                  db.createObjectStore(STORE_NAME);
+                }
+              };
+              req.onsuccess = () => resolve(req.result);
+              req.onerror = () => resolve(null);
+            } catch {
+              resolve(null);
+            }
+          });
+          return this.dbPromise;
+        },
+        async get(key) {
+          const db = await this.open();
+          if (db) {
+            try {
+              const val = await new Promise((res, rej) => {
+                const tx = db.transaction(STORE_NAME, 'readonly');
+                const rq = tx.objectStore(STORE_NAME).get(key);
+                rq.onsuccess = () => res(rq.result);
+                rq.onerror = () => rej(rq.error);
+              });
+              if (val !== undefined) return val;
+            } catch { /* fallback below */ }
+          }
+          try {
+            const raw = localStorage.getItem(key);
+            return raw ? JSON.parse(raw) : null;
+          } catch {
+            return null;
+          }
+        },
+        async set(key, value) {
+          try {
+            localStorage.setItem(key, JSON.stringify(value));
+          } catch { /* ignore quota for very large images */ }
+          const db = await this.open();
+          if (!db) return;
+          try {
+            await new Promise((res, rej) => {
+              const tx = db.transaction(STORE_NAME, 'readwrite');
+              tx.objectStore(STORE_NAME).put(value, key);
+              tx.oncomplete = () => res();
+              tx.onerror = () => rej(tx.error);
+            });
+          } catch { /* safe fallback */ }
+        }
+      };
+
+      // ============================================================
+      // 2. PHD-STYLE STARTER OFFLINE KNOWLEDGE PACK
+      // ============================================================
+      const STARTER_MEMORIES = [
+        {
+          id: 'seed-quantum',
+          type: 'fact',
+          question: 'क्वांटम कंप्यूटिंग क्या है और कैसे काम करती है?',
+          answer: 'साधारण कंप्यूटर बिट्स (0 या 1) पर चलते हैं। क्वांटम कंप्यूटर “क्यूबिट” (Qubit) का उपयोग करते हैं, जो सुपरपोज़िशन के कारण एक साथ 0 और 1 की संभावनाओं का मिश्रण रख सकता है। एंटैंगलमेंट (Entanglement) से कई क्यूबिट आपस में जुड़कर कुछ कठिन समस्याओं — जैसे अणु सिमुलेशन, क्रिप्टोग्राफ़ी और ऑप्टिमाइज़ेशन — को बहुत तेज़ी से हल करने की क्षमता देते हैं। सरल शब्दों में: यह हर काम में सामान्य कंप्यूटर से तेज़ नहीं है, बल्कि सही गणितीय संरचना वाली समस्याओं में निर्णायक बढ़त देता है।',
+          tags: ['quantum', 'क्वांटम', 'physics', 'computing', 'qubit', 'क्यूबिट', 'science'],
+          priority: 1,
+          confidence: 0.96,
+          hits: 0,
+          source: 'PhD स्टार्टर ज्ञानकोश',
+          createdAt: Date.now() - 86400000 * 4
+        },
+        {
+          id: 'seed-binary-search',
+          type: 'code',
+          question: 'Python में Binary Search का कोड लिखो',
+          answer: 'Binary Search किसी क्रमबद्ध (sorted) सूची में किसी मान को O(log n) समय में खोजने की सबसे कुशल क्लासिक एल्गोरिदम है। हर चरण में खोज का दायरा आधा हो जाता है — इसलिए 10 लाख तत्वों में भी अधिकतम ~20 तुलनाएँ ही लगती हैं। ध्यान रखें: सूची पहले से sorted होना अनिवार्य है।',
+          codeLang: 'python',
+          code: `def binary_search(arr, target):\n    low, high = 0, len(arr) - 1\n    while low <= high:\n        mid = low + (high - low) // 2\n        if arr[mid] == target:\n            return mid\n        elif arr[mid] < target:\n            low = mid + 1\n        else:\n            high = mid - 1\n    return -1\n\n# उदाहरण\nnums = [2, 5, 9, 14, 21, 35]\nprint(binary_search(nums, 14))  # आउटपुट: 3`,
+          tags: ['python', 'binary search', 'बाइनरी सर्च', 'algorithm', 'coding', 'कोड', 'code'],
+          priority: 1,
+          confidence: 0.98,
+          hits: 0,
+          source: 'PhD स्टार्टर ज्ञानकोश',
+          createdAt: Date.now() - 86400000 * 4
+        },
+        {
+          id: 'seed-self-learning',
+          type: 'fact',
+          question: 'तुम गलत जवाब से कैसे सीखते हो और सेल्फ लर्निंग कैसे काम करती है?',
+          answer: 'मेरी सीख चार स्तरों पर काम करती है: (1) सुधार-प्राथमिकता मेमोरी — जब आप 👎 “गलत है / सुधारें” दबाकर सही जवाब बताते हैं, तो वह नियम उच्च प्राथमिकता (2.0× भार) के साथ ऑफ़लाइन IndexedDB में सेव होता है; (2) बातचीत के नियम और कोडिंग स्किल — आप टेक्स्ट, आवाज़, कोड या विज़ुअल इमेज से सीधे सिखा सकते हैं; (3) ऑनलाइन-से-ऑफ़लाइन डिस्टिलेशन — Gemini API या लोकल LLM से मिले उत्तर सारांश बनकर स्थानीय ज्ञानकोश में जमा होते हैं; (4) जिज्ञासा क्यू — जिस सवाल पर मेरा विश्वास कम होता है, मैं तुक्का नहीं लगाता बल्कि आपसे पूछकर सीखता हूँ।',
+          tags: ['learn', 'learning', 'सीखते', 'गलत', 'सुधार', 'self', 'सेल्फ', 'लर्निंग', 'memory', 'याददाश्त'],
+          priority: 1,
+          confidence: 0.97,
+          hits: 0,
+          source: 'सिस्टम आर्किटेक्चर',
+          createdAt: Date.now() - 86400000 * 3
+        },
+        {
+          id: 'seed-transformer',
+          type: 'fact',
+          question: 'Transformer और LLM (Large Language Model) कैसे काम करते हैं?',
+          answer: 'Transformer की मुख्य ताकत “Self-Attention” है। यह वाक्य के हर शब्द को बाकी सभी शब्दों के संदर्भ में तौलता है, ताकि “बैंक” शब्द नदी का किनारा है या पैसे का बैंक — यह संदर्भ से साफ़ समझे। LLM प्रशिक्षण में अरबों वाक्यों से अगला सबसे उपयुक्त टोकन अनुमान लगाना सीखता है। लेकिन अकेला मॉडल हमेशा ताज़ा तथ्य नहीं जानता, इसलिए इसे RAG (बाहरी स्मृति/सुधार ग्राफ़) के साथ जोड़ना सबसे भरोसेमंद आर्किटेक्चर है।',
+          tags: ['llm', 'ai', 'transformer', 'attention', 'एआई', 'मॉडल', 'gpt', 'gemini'],
+          priority: 1,
+          confidence: 0.96,
+          hits: 0,
+          source: 'PhD स्टार्टर ज्ञानकोश',
+          createdAt: Date.now() - 86400000 * 3
+        },
+        {
+          id: 'seed-turn-taking',
+          type: 'behavior',
+          question: 'बातचीत का नियम और टर्न-टेकिंग कैसे होनी चाहिए?',
+          answer: 'सभ्य और स्पष्ट बातचीत में एक समय पर केवल एक ही काम होना चाहिए। जब यूज़र बोल रहा हो (LISTENING), मैं चुपचाप सुनूँगा और कोई टास्क नहीं चलाऊँगा। बोलना समाप्त होते ही एक छोटा मानवीय विराम (Gap), फिर सोचने/टास्क का समय (माइक लॉक), फिर स्पष्ट उत्तर और लिप-सिंक (माइक लॉक), और अंत में फिर एक विराम। इसी अनुशासन से आवाज़ की गड़बड़ और इको पूरी तरह रुकते हैं।',
+          tags: ['talk', 'turn', 'listen', 'बातचीत', 'सुनना', 'गैप', 'नियम', 'व्यवहार', 'rule'],
+          priority: 1,
+          confidence: 0.98,
+          hits: 0,
+          source: 'संवाद व्यवहार',
+          createdAt: Date.now() - 86400000 * 2
+        },
+        {
+          id: 'seed-relativity',
+          type: 'fact',
+          question: 'आइंस्टीन का सापेक्षता सिद्धांत (Relativity) क्या कहता है?',
+          answer: 'सापेक्षता के दो हिस्से हैं: विशेष (Special) और सामान्य (General)। विशेष सापेक्षता बताती है कि प्रकाश की गति हर पर्यवेक्षक के लिए स्थिर है, और बहुत तेज़ चलने पर समय धीमा बीतता है (Time Dilation) तथा E = mc² द्रव्यमान और ऊर्जा की एकरूपता दर्शाता है। सामान्य सापेक्षता के अनुसार गुरुत्वाकर्षण कोई अदृश्य रस्सी नहीं, बल्कि भारी वस्तुओं द्वारा स्पेस-टाइम के चादर में पैदा किया गया वक्र (Curvature) है। आपके फ़ोन का GPS इसी सिद्धांत के सुधार के बिना हर दिन किलोमीटरों भटक जाएगा!',
+          tags: ['einstein', 'relativity', 'सापेक्षता', 'physics', 'gravity', 'आइंस्टीन', 'space', 'time'],
+          priority: 1,
+          confidence: 0.95,
+          hits: 0,
+          source: 'PhD स्टार्टर ज्ञानकोश',
+          createdAt: Date.now() - 86400000 * 2
+        },
+        {
+          id: 'seed-greeting',
+          type: 'behavior',
+          question: 'नमस्ते हैलो हाय तुम कौन हो अपना परिचय दो',
+          answer: 'नमस्ते! मैं आपका हाइब्रिड सेल्फ-लर्निंग एआई साथी हूँ — आप मुझे ऑफ़लाइन या ऑनलाइन किसी भी मोड में इस्तेमाल कर सकते हैं। मेरा प्रयास है कि मैं एक शोधकर्ता जैसी गहराई और एक दोस्त जैसी सरलता से बात करूँ। कुछ भी पूछें, और अगर मुझसे कोई चूक हो जाए तो बेझिझक सुधारें — मैं अगली बार वही याद रखूँगा!',
+          tags: ['hello', 'hi', 'namaste', 'नमस्ते', 'हैलो', 'हाय', 'कौन', 'परिचय', 'intro'],
+          priority: 1,
+          confidence: 0.95,
+          hits: 0,
+          source: 'संवाद व्यवहार',
+          createdAt: Date.now() - 86400000 * 1
+        },
+        {
+          id: 'seed-js-debounce',
+          type: 'code',
+          question: 'JavaScript में debounce function कैसे लिखते हैं?',
+          answer: 'Debounce किसी बार-बार चलने वाले इवेंट (जैसे सर्च बॉक्स में टाइपिंग) को तब तक रोकता है जब तक यूज़र तय समय के लिए रुक न जाए। इससे अनावश्यक API कॉल्स और CPU भार दोनों घटते हैं।',
+          codeLang: 'javascript',
+          code: `function debounce(fn, delay = 300) {\n  let timer;\n  return (...args) => {\n    clearTimeout(timer);\n    timer = setTimeout(() => fn(...args), delay);\n  };\n}`,
+          tags: ['javascript', 'js', 'debounce', 'कोड', 'code', 'web', 'performance'],
+          priority: 1,
+          confidence: 0.95,
+          hits: 0,
+          source: 'PhD स्टार्टर ज्ञानकोश',
+          createdAt: Date.now() - 86400000 * 1
+        },
+        {
+          id: 'seed-phd-thinking',
+          type: 'fact',
+          question: 'एक पीएचडी होल्डर की तरह गहराई से कैसे सोचें और समझाएँ?',
+          answer: 'गहरी समझ के चार स्तंभ होते हैं: (1) प्रथम सिद्धांत (First Principles) — मूल धारणाएँ क्या हैं; (2) सीमाएँ व अपवाद — यह नियम कहाँ काम नहीं करता; (3) प्रमाण व तार्किक कड़ी — हम यह क्यों मानते हैं; (4) सरल संचार — जटिल विचार को सामान्य उदाहरण से जोड़कर समझाना। मैं हर जवाब में यही स्पष्ट ढाँचा अपनाने की कोशिश करता हूँ।',
+          tags: ['phd', 'पीएचडी', 'सोच', 'समझदारी', 'तर्क', 'thinking', 'reasoning', 'समझाओ'],
+          priority: 1,
+          confidence: 0.97,
+          hits: 0,
+          source: 'PhD स्टार्टर ज्ञानकोश',
+          createdAt: Date.now() - 86400000 * 1
+        }
+      ];
+
+      const DEFAULT_SETTINGS = {
+        mode: 'hybrid',
+        character: 'female',
+        enableLocalLLM: false,
+        localUrl: 'http://localhost:11434/v1/chat/completions',
+        localModel: 'qwen2.5:7b',
+        geminiKey: '',
+        geminiModel: 'gemini-2.5-flash',
+        autoCache: true,
+        lang: 'hi-IN',
+        sttEngine: 'vosk',
+        preferOfflineStt: true,
+        chimes: true,
+        gapMs: 600,
+        rate: 1.0,
+        maleGlasses: true,
+        autoTurn: false,
+        voiceOut: true
+      };
+
+      const isNativeAndroid = () => typeof window.AndroidAI === 'object' && window.AndroidAI !== null && typeof window.AndroidAI.isNative === 'function' && window.AndroidAI.isNative();
+
+      // ============================================================
+      // 3. STATE
+      // ============================================================
+      let settings = { ...DEFAULT_SETTINGS };
+      let memories = [];
+      let curiousQueue = [];
+      let chatHistory = [];
+      let lastUserPrompt = '';
+      let lastAiMessageId = null;
+
+      // Strict Turn-Taking Finite State Machine
+      let fsmState = 'IDLE';
+      let motionPaused = false;
+      let turnToken = 0;
+      let pendingGapTimer = null;
+      let recognition = null;
+      let listenSafetyTimer = null;
+      let listenFinalCallback = null;
+      let listenLatestText = '';
+      let micStream = null;
+      let micAnimFrame = null;
+      let audioCtx = null;
+      let speechSimTimer = null;
+      let activeNativeTtsResolver = null;
+      let activeNativeTtsSpoken = '';
+      let activeNativeTtsIdx = 0;
+      let voskModelReady = false;
+      let currentViseme = 'REST';
+      let teachingImageDataUrl = '';
+      let blinkTimer = null;
+      let pupilOffset = { x: 0, y: 0 };
+      let headTilt = 0;
+      let headNodOffset = 0;
+
+      // ============================================================
+      // 4. DOM REFERENCES
+      // ============================================================
+      const $ = (id) => document.getElementById(id);
+      const els = {
+        appRoot: $('appRoot'),
+        avatarStage: $('avatarStage'),
+        avatarSvg: $('avatarSvg'),
+        headGroup: $('headGroup'),
+        torsoGroup: $('torsoGroup'),
+        leftPupil: $('leftPupil'),
+        rightPupil: $('rightPupil'),
+        leftLid: $('leftLid'),
+        rightLid: $('rightLid'),
+        browLeft: $('browLeft'),
+        browRight: $('browRight'),
+        upperLip: $('upperLip'),
+        lowerLip: $('lowerLip'),
+        mouthClipShape: $('mouthClipShape'),
+        upperTeeth: $('upperTeeth'),
+        tongueShape: $('tongueShape'),
+        lowerTeeth: $('lowerTeeth'),
+        gestureHand: $('gestureHand'),
+        workingOrbit: $('workingOrbit'),
+        learningSparkles: $('learningSparkles'),
+        stateDot: $('stateDot'),
+        stateLabel: $('stateLabel'),
+        micLockPill: $('micLockPill'),
+        micLockText: $('micLockText'),
+        liveCaption: $('liveCaption'),
+        waveformBars: $('waveformBars'),
+        visemeCode: $('visemeCode'),
+        miniStateRail: $('miniStateRail'),
+        gapReadout: $('gapReadout'),
+        btnCharFemale: $('btnCharFemale'),
+        btnCharMale: $('btnCharMale'),
+        brainStatusBadge: $('brainStatusBadge'),
+        brainStatusDot: $('brainStatusDot'),
+        brainStatusLabel: $('brainStatusLabel'),
+        btnToggleMotion: $('btnToggleMotion'),
+        btnOpenSettings: $('btnOpenSettings'),
+        btnListen: $('btnListen'),
+        btnListenText: $('btnListenText'),
+        btnStopTurn: $('btnStopTurn'),
+        chkAutoTurn: $('chkAutoTurn'),
+        chkVoiceOut: $('chkVoiceOut'),
+        statTotal: $('statTotal'),
+        statCorrections: $('statCorrections'),
+        statCurious: $('statCurious'),
+        chatMessages: $('chatMessages'),
+        chatForm: $('chatForm'),
+        chatInput: $('chatInput'),
+        btnSendChat: $('btnSendChat'),
+        chatTurnNotice: $('chatTurnNotice'),
+        teachForm: $('teachForm'),
+        teachTypeInput: $('teachTypeInput'),
+        teachQuestion: $('teachQuestion'),
+        teachTags: $('teachTags'),
+        teachAnswer: $('teachAnswer'),
+        teachCodeBlock: $('teachCodeBlock'),
+        teachCodeLang: $('teachCodeLang'),
+        teachCodeSnippet: $('teachCodeSnippet'),
+        teachVisualBlock: $('teachVisualBlock'),
+        teachImageFile: $('teachImageFile'),
+        teachImagePreviewWrap: $('teachImagePreviewWrap'),
+        teachImagePreview: $('teachImagePreview'),
+        teachImageInfo: $('teachImageInfo'),
+        btnAnalyzeImageGemini: $('btnAnalyzeImageGemini'),
+        teachPriority: $('teachPriority'),
+        btnVoiceTeach: $('btnVoiceTeach'),
+        curiosityCountPill: $('curiosityCountPill'),
+        curiosityList: $('curiosityList'),
+        memorySearch: $('memorySearch'),
+        memoryFilter: $('memoryFilter'),
+        memoryList: $('memoryList'),
+        btnExportMemory: $('btnExportMemory'),
+        inputImportMemory: $('inputImportMemory'),
+        distillTopicsInput: $('distillTopicsInput'),
+        btnRunDistill: $('btnRunDistill'),
+        distillStatus: $('distillStatus'),
+        fsmDiagram: $('fsmDiagram'),
+        settingsDialog: $('settingsDialog'),
+        cfgMode: $('cfgMode'),
+        cfgEnableLocal: $('cfgEnableLocal'),
+        cfgLocalUrl: $('cfgLocalUrl'),
+        cfgLocalModel: $('cfgLocalModel'),
+        btnTestLocal: $('btnTestLocal'),
+        localTestStatus: $('localTestStatus'),
+        cfgGeminiKey: $('cfgGeminiKey'),
+        cfgGeminiModel: $('cfgGeminiModel'),
+        btnTestGemini: $('btnTestGemini'),
+        geminiTestStatus: $('geminiTestStatus'),
+        cfgAutoCache: $('cfgAutoCache'),
+        cfgSttEngine: $('cfgSttEngine'),
+        cfgChimes: $('cfgChimes'),
+        cfgPreferOffline: $('cfgPreferOffline'),
+        btnTestAudio: $('btnTestAudio'),
+        audioStatusText: $('audioStatusText'),
+        cfgLang: $('cfgLang'),
+        cfgGapMs: $('cfgGapMs'),
+        cfgGapVal: $('cfgGapVal'),
+        cfgRate: $('cfgRate'),
+        cfgRateVal: $('cfgRateVal'),
+        cfgMaleGlasses: $('cfgMaleGlasses'),
+        btnResetDefaults: $('btnResetDefaults'),
+        btnSaveSettings: $('btnSaveSettings')
+      };
+
+      // ============================================================
+      // 5. CHARACTER RIG & REAL-TIME LIP-SYNC VISEMES
+      // ============================================================
+      const VISEMES = {
+        REST: { rx: 16, ry: 2, upper: 'M143 212 Q152 210 160 211 Q168 210 177 212', lower: 'M143 212 Q160 215 177 212', teethY: 204, tongueY: 224, bar: 0.14 },
+        A:    { rx: 19, ry: 11, upper: 'M141 210 Q151 201 160 203 Q169 201 179 210', lower: 'M142 211 Q160 232 178 211', teethY: 203, tongueY: 220, bar: 0.92 },
+        E:    { rx: 22, ry: 6, upper: 'M138 211 Q150 205 160 207 Q170 205 182 211', lower: 'M139 211 Q160 223 181 211', teethY: 204, tongueY: 221, bar: 0.68 },
+        I:    { rx: 21, ry: 4.5, upper: 'M139 211 Q150 206 160 207 Q170 206 181 211', lower: 'M140 211 Q160 219 180 211', teethY: 205, tongueY: 222, bar: 0.56 },
+        O:    { rx: 12, ry: 10.5, upper: 'M147 210 Q160 201 173 210', lower: 'M148 211 Q160 230 172 211', teethY: 203, tongueY: 221, bar: 0.85 },
+        U:    { rx: 9, ry: 7.5, upper: 'M150 210 Q160 203 170 210', lower: 'M150 211 Q160 225 170 211', teethY: 204, tongueY: 222, bar: 0.62 },
+        MBP:  { rx: 15, ry: 1.4, upper: 'M144 212 Q152 211 160 212 Q168 211 176 212', lower: 'M144 212 Q160 213 176 212', teethY: 206, tongueY: 225, bar: 0.24 },
+        FV:   { rx: 17, ry: 3.6, upper: 'M142 211 Q151 207 160 208 Q169 207 178 211', lower: 'M144 212 Q160 216 176 212', teethY: 206, tongueY: 224, bar: 0.44 }
+      };
+
+      function setViseme(name, intensity = 1) {
+        const v = VISEMES[name] || VISEMES.REST;
+        currentViseme = name;
+        els.visemeCode.textContent = name;
+        els.mouthClipShape.setAttribute('rx', String(v.rx));
+        els.mouthClipShape.setAttribute('ry', String(v.ry));
+        els.upperLip.setAttribute('d', v.upper);
+        els.lowerLip.setAttribute('d', v.lower);
+        els.upperTeeth.setAttribute('y', String(v.teethY));
+        els.tongueShape.setAttribute('cy', String(v.tongueY));
+
+        const bars = els.waveformBars.querySelectorAll('.viseme-bar');
+        bars.forEach((b, idx) => {
+          const wave = name === 'REST'
+            ? 5 + (idx % 3) * 2
+            : Math.max(5, Math.min(26, Math.round((v.bar * intensity) * (14 + Math.sin(Date.now() / 85 + idx * 0.9) * 11))));
+          b.style.height = wave + 'px';
+          b.style.opacity = name === 'REST' ? '0.32' : String(0.55 + v.bar * 0.4);
+        });
+      }
+
+      function charToViseme(ch) {
+        if (!ch) return 'REST';
+        const c = ch.toLowerCase();
+        // Devanagari vowels / matras + consonants
+        if ('अआा'.includes(c)) return 'A';
+        if ('एऐेै'.includes(c)) return 'E';
+        if ('इईिीय'.includes(c)) return 'I';
+        if ('ओऔोौ'.includes(c)) return 'O';
+        if ('उऊुूव'.includes(c)) return 'U';
+        if ('पफबभम'.includes(c)) return 'MBP';
+        if ('फ़शषसह'.includes(c)) return 'FV';
+        // Latin
+        if ('a'.includes(c)) return 'A';
+        if ('e'.includes(c)) return 'E';
+        if ('iy'.includes(c)) return 'I';
+        if ('o'.includes(c)) return 'O';
+        if ('uwq'.includes(c)) return 'U';
+        if ('mbp'.includes(c)) return 'MBP';
+        if ('fvsz'.includes(c)) return 'FV';
+        if (/\s|[.,।!?]/.test(c)) return 'REST';
+        return Math.random() > 0.45 ? 'E' : 'A';
+      }
+
+      function setEmotion(emotion) {
+        const maps = {
+          neutral: {
+            bl: 'M117 139 Q132 132 146 138',
+            br: 'M174 138 Q188 132 203 139',
+            tilt: 0, handY: 338, handRot: 12
+          },
+          listening: {
+            bl: 'M117 134 Q132 126 146 133',
+            br: 'M174 133 Q188 126 203 134',
+            tilt: -3.2, handY: 334, handRot: 8
+          },
+          thinking: {
+            bl: 'M117 138 Q132 134 146 136',
+            br: 'M174 131 Q188 126 203 135',
+            tilt: 4.5, handY: 320, handRot: -14
+          },
+          speaking: {
+            bl: 'M117 136 Q132 129 146 135',
+            br: 'M174 135 Q188 129 203 136',
+            tilt: -1.4, handY: 304, handRot: -8
+          },
+          learning: {
+            bl: 'M117 132 Q132 124 146 131',
+            br: 'M174 131 Q188 124 203 132',
+            tilt: 2.2, handY: 296, handRot: -16
+          },
+          apologetic: {
+            bl: 'M117 136 Q132 138 146 132',
+            br: 'M174 132 Q188 138 203 136',
+            tilt: -4, handY: 324, handRot: 6
+          },
+          curious: {
+            bl: 'M117 131 Q132 125 146 133',
+            br: 'M174 136 Q188 134 203 139',
+            tilt: 5, handY: 326, handRot: -6
+          }
+        };
+        const m = maps[emotion] || maps.neutral;
+        els.browLeft.setAttribute('d', m.bl);
+        els.browRight.setAttribute('d', m.br);
+        headTilt = m.tilt;
+        applyHeadTransform();
+        els.gestureHand.setAttribute('transform', `translate(248 ${m.handY}) rotate(${m.handRot})`);
+      }
+
+      function applyHeadTransform() {
+        if (motionPaused) {
+          els.headGroup.setAttribute('transform', `rotate(${headTilt} 160 220)`);
+          return;
+        }
+        els.headGroup.setAttribute('transform', `translate(${pupilOffset.x * 1.4}, ${headNodOffset}) rotate(${headTilt + pupilOffset.x * 0.45} 160 220)`);
+      }
+
+      function g(fem, masc) {
+        return settings.character === 'female' ? fem : masc;
+      }
+
+      function buildWelcomeText() {
+        const charName = g('आन्या', 'आर्यन');
+        return `नमस्ते! मैं ${charName} हूँ — ${g('आपकी', 'आपका')} हाइब्रिड सेल्फ-लर्निंग एआई साथी।\n\n• मैं अभी 100% ऑफ़लाइन भी काम कर ${g('रही हूँ', 'रहा हूँ')} (स्टार्टर PhD ज्ञानकोश के साथ)।\n• सुनने और टास्क करने के बीच सख्त टर्न-टेकिंग लॉक है — दोनों कभी एक साथ नहीं चलते।\n• अगर मैं कुछ गलत बताऊँ तो नीचे “👎 सुधारें” दबाएँ, या “सिखाएँ” टैब से मुझे कोड, तथ्य, व्यवहार या विज़ुअल इमेज सिखाएँ!\n• सेटिंग्स में आप Ollama/LM Studio (लोकल LLM) या Gemini API Key जोड़कर ऑनलाइन ज्ञान ऑफ़लाइन सेव कर सकते हैं।`;
+      }
+
+      function applyCharacterAppearance() {
+        const isFemale = settings.character === 'female';
+        els.btnCharFemale.setAttribute('aria-pressed', String(isFemale));
+        els.btnCharMale.setAttribute('aria-pressed', String(!isFemale));
+        els.btnCharFemale.className = 'char-btn px-2.5 py-1.5 rounded-md font-medium transition-colors cursor-pointer whitespace-nowrap';
+        els.btnCharMale.className = 'char-btn px-2.5 py-1.5 rounded-md font-medium transition-colors cursor-pointer whitespace-nowrap';
+
+        // Toggle gender-specific layers
+        $('fBackHair').setAttribute('opacity', isFemale ? '1' : '0');
+        $('fFrontHair').setAttribute('opacity', isFemale ? '1' : '0');
+        $('fEarrings').setAttribute('opacity', isFemale ? '1' : '0');
+        $('fPendant').setAttribute('opacity', isFemale ? '1' : '0');
+        $('fBindi').setAttribute('opacity', isFemale ? '0.82' : '0');
+        $('mFrontHair').setAttribute('opacity', isFemale ? '0' : '1');
+        $('mTie').setAttribute('opacity', isFemale ? '0' : '1');
+        $('mGlasses').setAttribute('opacity', !isFemale && settings.maleGlasses ? '1' : '0');
+
+        const skin = isFemale ? 'url(#fSkin)' : 'url(#mSkin)';
+        const skinShadow = isFemale ? 'url(#fSkinShadow)' : 'url(#mSkinShadow)';
+        const blazer = isFemale ? 'url(#fBlazer)' : 'url(#mBlazer)';
+        const iris = isFemale ? 'url(#fIris)' : 'url(#mIris)';
+
+        $('faceShape').setAttribute('fill', skin);
+        $('earLeft').setAttribute('fill', skin);
+        $('earRight').setAttribute('fill', skin);
+        $('neckShape').setAttribute('fill', skin);
+        $('neckShadow').setAttribute('fill', skinShadow);
+        $('handPalm').setAttribute('fill', skin);
+        ['finger1', 'finger2', 'finger3', 'finger4'].forEach((f) => $(f).setAttribute('fill', skin));
+        $('outfitOuter').setAttribute('fill', blazer);
+        $('sleeveForearm').setAttribute('fill', blazer);
+        $('lapelLeft').setAttribute('fill', isFemale ? '#173b48' : '#1d2b3b');
+        $('lapelRight').setAttribute('fill', isFemale ? '#173b48' : '#1d2b3b');
+        $('leftIrisShape').setAttribute('fill', iris);
+        $('rightIrisShape').setAttribute('fill', iris);
+        els.leftLid.setAttribute('fill', skin);
+        els.rightLid.setAttribute('fill', skin);
+        $('upperLip').setAttribute('stroke', isFemale ? '#b35455' : '#a8675b');
+        $('lowerLip').setAttribute('stroke', isFemale ? '#c76969' : '#b77467');
+        $('blushLeft').setAttribute('opacity', isFemale ? '0.95' : '0.35');
+        $('blushRight').setAttribute('opacity', isFemale ? '0.95' : '0.35');
+        els.browLeft.setAttribute('stroke', isFemale ? '#2a1d1b' : '#1b1d24');
+        els.browRight.setAttribute('stroke', isFemale ? '#2a1d1b' : '#1b1d24');
+        els.browLeft.setAttribute('stroke-width', isFemale ? '3.1' : '4.2');
+        els.browRight.setAttribute('stroke-width', isFemale ? '3.1' : '4.2');
+
+        const charName = isFemale ? 'आन्या' : 'आर्यन';
+        if (fsmState === 'IDLE' && chatHistory.length <= 1) {
+          els.liveCaption.textContent = `नमस्ते! मैं ${charName} हूँ। नीचे “बोलकर पूछें” दबाएँ या लिखकर पूछें — या “सिखाएँ” टैब से मुझे कुछ नया सिखाएँ।`;
+          if (chatHistory.length === 1 && els.chatMessages.firstChild) {
+            const bodyNode = els.chatMessages.firstChild.querySelector('.whitespace-pre-wrap');
+            if (bodyNode) bodyNode.textContent = buildWelcomeText();
+          }
+        }
+      }
+
+      // Blink Loop
+      function scheduleBlink() {
+        clearTimeout(blinkTimer);
+        blinkTimer = setTimeout(() => {
+          if (!motionPaused) {
+            els.leftLid.setAttribute('height', '20');
+            els.rightLid.setAttribute('height', '20');
+            setTimeout(() => {
+              els.leftLid.setAttribute('height', '0');
+              els.rightLid.setAttribute('height', '0');
+            }, 135);
+          }
+          scheduleBlink();
+        }, 2800 + Math.random() * 2600);
+      }
+
+      // Subtle Eye Tracking
+      document.addEventListener('pointermove', (e) => {
+        if (motionPaused) return;
+        const rect = els.avatarSvg.getBoundingClientRect();
+        if (!rect.width) return;
+        const dx = ((e.clientX - (rect.left + rect.width / 2)) / window.innerWidth) * 6;
+        const dy = ((e.clientY - (rect.top + rect.height / 2)) / window.innerHeight) * 4;
+        pupilOffset.x = Math.max(-3.2, Math.min(3.2, dx));
+        pupilOffset.y = Math.max(-2.2, Math.min(2.2, dy));
+        els.leftPupil.setAttribute('transform', `translate(${pupilOffset.x}, ${pupilOffset.y})`);
+        els.rightPupil.setAttribute('transform', `translate(${pupilOffset.x}, ${pupilOffset.y})`);
+        applyHeadTransform();
+      }, { passive: true });
+
+      // ============================================================
+      // 6. STRICT NON-OVERLAPPING TURN-TAKING FSM
+      // ============================================================
+      const FSM_META = {
+        IDLE:             { label: 'तैयार (Idle)', dot: 'var(--muted-foreground)', mic: 'माइक शांत', stageClass: 'state-idle', locked: false, notice: '' },
+        LISTENING:        { label: 'सुन रहा है…', dot: 'var(--success)', mic: '🎤 माइक ON (टास्क बंद)', stageClass: 'state-listening', locked: false, notice: 'आप बोल रहे हैं — सुनना समाप्त होने के बाद ही टास्क चलेगा।' },
+        GAP_AFTER_LISTEN: { label: 'विराम (Gap)…', dot: 'var(--warning)', mic: '🔒 माइक बंद (विराम)', stageClass: 'state-idle', locked: true, notice: 'मानवीय विराम — अब टास्क शुरू होने जा रहा है।' },
+        WORKING:          { label: 'सोच / रिसर्च कर रहा है…', dot: 'var(--primary)', mic: '🔒 टास्क के दौरान सुनना बंद', stageClass: 'state-working', locked: true, notice: 'काम चल रहा है — इस दौरान माइक पूरी तरह लॉक है।' },
+        SPEAKING:         { label: 'बोल रहा है (लिप-सिंक)…', dot: 'var(--accent)', mic: '🔒 बोलते समय सुनना बंद', stageClass: 'state-speaking', locked: true, notice: 'जवाब बोलते समय इको रोकने हेतु माइक लॉक है।' },
+        GAP_AFTER_SPEAK:  { label: 'विराम (Gap)…', dot: 'var(--warning)', mic: '🔒 माइक लॉक (विराम)', stageClass: 'state-idle', locked: true, notice: 'थोड़ा विराम — फिर अगली बारी।' },
+        LEARNING:         { label: 'नया सीख रहा है!', dot: 'var(--success)', mic: '🔒 याददाश्त में सेव हो रहा है', stageClass: 'state-learning', locked: true, notice: 'नया ज्ञान सुरक्षित किया जा रहा है।' }
+      };
+
+      function setFSMState(next) {
+        fsmState = next;
+        const meta = FSM_META[next] || FSM_META.IDLE;
+        if (next === 'LISTENING') els.stateLabel.textContent = `सुन ${g('रही है', 'रहा है')}…`;
+        else if (next === 'SPEAKING') els.stateLabel.textContent = `बोल ${g('रही है', 'रहा है')} (लिप-सिंक)…`;
+        else els.stateLabel.textContent = meta.label;
+        els.stateDot.style.background = meta.dot;
+        els.micLockText.textContent = meta.mic;
+        els.chatTurnNotice.textContent = meta.notice;
+        els.avatarStage.classList.remove('state-idle', 'state-listening', 'state-working', 'state-speaking', 'state-learning');
+        els.avatarStage.classList.add(meta.stageClass);
+
+        els.workingOrbit.style.opacity = next === 'WORKING' ? '1' : '0';
+        els.learningSparkles.style.opacity = next === 'LEARNING' ? '1' : '0';
+
+        // Strict mutual exclusion on controls
+        els.btnListen.disabled = meta.locked;
+        els.btnSendChat.disabled = next === 'WORKING' || next === 'LISTENING';
+        els.btnListenText.textContent = next === 'LISTENING' ? `सुन ${g('रही हूँ', 'रहा हूँ')} (रोकें)` : 'बोलकर पूछें';
+
+        // Highlight mini rail
+        els.miniStateRail.querySelectorAll('[data-fsm]').forEach((node) => {
+          const active = node.dataset.fsm === next;
+          node.style.borderColor = active ? meta.dot : 'var(--border)';
+          node.style.background = active ? `color-mix(in srgb, ${meta.dot} 14%, transparent)` : 'transparent';
+          node.style.color = active ? 'var(--foreground)' : 'var(--muted-foreground)';
+          node.style.fontWeight = active ? '600' : '400';
+        });
+
+        // Highlight SVG Algorithm diagram
+        els.fsmDiagram.querySelectorAll('.fsm-node').forEach((g) => {
+          const rect = g.querySelector('rect');
+          const match = g.dataset.node === next || (next === 'GAP_AFTER_SPEAK' && g.dataset.node === 'GAP_AFTER_LISTEN');
+          g.classList.toggle('active-node', match);
+          if (rect) {
+            rect.setAttribute('stroke-width', match ? '3' : '1.8');
+            rect.setAttribute('stroke', match ? meta.dot : (g.dataset.node === 'LEARNING' ? 'var(--success)' : 'var(--border)'));
+          }
+        });
+      }
+
+      function playChime(kind) {
+        if (!settings.chimes) return;
+        if (isNativeAndroid()) {
+          try { window.AndroidAI.playChime(kind); } catch { /* ignore */ }
+          return;
+        }
+        try {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return;
+          if (!audioCtx) audioCtx = new AC();
+          if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+          const now = audioCtx.currentTime;
+          const seq = {
+            listen: [[523.25, 0.065], [659.25, 0.085]],
+            work: [[440, 0.05]],
+            learn: [[523.25, 0.06], [659.25, 0.06], [783.99, 0.11]],
+            stop: [[392, 0.065], [293.66, 0.095]],
+            speak: [[587.33, 0.04]]
+          }[kind] || [[493.88, 0.05]];
+          let t = now;
+          seq.forEach(([freq, dur]) => {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, t);
+            gain.gain.setValueAtTime(0.0001, t);
+            gain.gain.exponentialRampToValueAtTime(0.09, t + 0.012);
+            gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(t);
+            osc.stop(t + dur + 0.015);
+            t += dur + 0.018;
+          });
+        } catch { /* ignore audio block */ }
+      }
+
+      function setMicWaveform(level0to100) {
+        const bars = els.waveformBars.querySelectorAll('.viseme-bar');
+        const norm = Math.max(0, Math.min(1, (Number(level0to100) || 0) / 100));
+        bars.forEach((b, idx) => {
+          const shape = 0.55 + Math.sin(idx * 0.72 + Date.now() / 110) * 0.45;
+          const h = norm < 0.04 ? 5 + (idx % 3) * 2 : Math.round(6 + norm * 22 * shape);
+          b.style.height = Math.max(5, Math.min(28, h)) + 'px';
+          b.style.opacity = norm < 0.04 ? '0.32' : String(0.5 + norm * 0.5);
+        });
+      }
+
+      function stopWebMicMeter() {
+        if (micAnimFrame) { cancelAnimationFrame(micAnimFrame); micAnimFrame = null; }
+        if (micStream) {
+          try { micStream.getTracks().forEach((tr) => tr.stop()); } catch { /* ignore */ }
+          micStream = null;
+        }
+        setMicWaveform(0);
+      }
+
+      function startWebMicMeter() {
+        stopWebMicMeter();
+        if (!navigator.mediaDevices?.getUserMedia) return;
+        navigator.mediaDevices.getUserMedia({ audio: true }).then((stream) => {
+          if (fsmState !== 'LISTENING') {
+            stream.getTracks().forEach((tr) => tr.stop());
+            return;
+          }
+          micStream = stream;
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return;
+          if (!audioCtx) audioCtx = new AC();
+          const src = audioCtx.createMediaStreamSource(stream);
+          const analyser = audioCtx.createAnalyser();
+          analyser.fftSize = 256;
+          src.connect(analyser);
+          const data = new Uint8Array(analyser.frequencyBinCount);
+          const tick = () => {
+            if (fsmState !== 'LISTENING' || !micStream) return stopWebMicMeter();
+            analyser.getByteFrequencyData(data);
+            let sum = 0;
+            for (let i = 0; i < data.length; i++) sum += data[i];
+            const avg = sum / data.length;
+            setMicWaveform(Math.min(100, Math.round(avg * 1.65)));
+            micAnimFrame = requestAnimationFrame(tick);
+          };
+          tick();
+        }).catch(() => { /* silently rely on SpeechRecognition */ });
+      }
+
+      function cancelCurrentTurn() {
+        turnToken++;
+        clearTimeout(pendingGapTimer);
+        clearTimeout(listenSafetyTimer);
+        clearInterval(speechSimTimer);
+        listenFinalCallback = null;
+        listenLatestText = '';
+        stopWebMicMeter();
+
+        if (isNativeAndroid()) {
+          try { window.AndroidAI.stopListen(); } catch { /* ignore */ }
+          try { window.AndroidAI.stopSpeak(); } catch { /* ignore */ }
+        }
+        if (activeNativeTtsResolver) {
+          const res = activeNativeTtsResolver;
+          activeNativeTtsResolver = null;
+          res(false);
+        }
+        if (recognition) {
+          try { recognition.onresult = null; recognition.onend = null; recognition.onerror = null; recognition.abort(); } catch { /* ignore */ }
+          recognition = null;
+        }
+        if ('speechSynthesis' in window) {
+          try { window.speechSynthesis.cancel(); } catch { /* ignore */ }
+        }
+        setViseme('REST');
+        headNodOffset = 0;
+        setEmotion('neutral');
+        setFSMState('IDLE');
+      }
+
+      function sleepTurn(ms, token) {
+        return new Promise((resolve) => {
+          pendingGapTimer = setTimeout(() => resolve(token === turnToken), ms);
+        });
+      }
+
+      // ============================================================
+      // 7. SPEECH (DUAL NATIVE ANDROID + WEB STT/TTS + LIP-SYNC)
+      // ============================================================
+      window.NativeBridgeCallbacks = {
+        onVoskStatus(info) {
+          if (!info) return;
+          voskModelReady = Boolean(info.ready);
+          if (els.audioStatusText) els.audioStatusText.textContent = info.message || '';
+          if (info.status === 'loading' && fsmState === 'IDLE') {
+            els.liveCaption.textContent = info.message;
+          } else if (info.status === 'ready' && fsmState === 'IDLE' && chatHistory.length <= 1) {
+            els.liveCaption.textContent = `नमस्ते! मैं ${g('आन्या', 'आर्यन')} हूँ — ऑफ़लाइन हिंदी वॉइस मॉडल तैयार है।`;
+          }
+        },
+        onTtsReady(info) {
+          if (els.audioStatusText && info) {
+            els.audioStatusText.textContent = info.ready
+              ? `ऑडियो आउटपुट तैयार ✓ (${info.voice || 'Android TTS'})`
+              : `TTS चेतावनी: ${info.voice || 'उपलब्ध नहीं'}`;
+          }
+        },
+        onMicPermission(info) {
+          if (info && !info.granted) {
+            setEmotion('neutral');
+            setFSMState('IDLE');
+            els.liveCaption.textContent = 'माइक्रोफ़ोन अनुमति नहीं मिली — कृपया ऐप सेटिंग में अनुमति दें।';
+          }
+        },
+        onSttRms(info) {
+          if (fsmState === 'LISTENING' && info) setMicWaveform(info.level || 0);
+        },
+        onSttPartial(info) {
+          if (fsmState !== 'LISTENING' || !info?.text) return;
+          listenLatestText = info.text.trim();
+          els.liveCaption.textContent = `सुन ${g('रही हूँ', 'रहा हूँ')}: “${listenLatestText}”`;
+        },
+        onSttFinal(info) {
+          clearTimeout(listenSafetyTimer);
+          setMicWaveform(0);
+          const cb = listenFinalCallback;
+          listenFinalCallback = null;
+          const text = (info?.text || listenLatestText || '').trim();
+          listenLatestText = '';
+          if (!text) {
+            setEmotion('neutral');
+            setFSMState('IDLE');
+            els.liveCaption.textContent = 'आवाज़ स्पष्ट नहीं मिली — दोबारा “बोलकर पूछें” दबाएँ।';
+            return;
+          }
+          if (cb) cb(text, turnToken);
+        },
+        onSttError(info) {
+          clearTimeout(listenSafetyTimer);
+          setMicWaveform(0);
+          listenFinalCallback = null;
+          listenLatestText = '';
+          if (fsmState === 'LISTENING') {
+            setEmotion('neutral');
+            setFSMState('IDLE');
+          }
+          els.liveCaption.textContent = info?.message || 'सुनने में समस्या आई — दोबारा प्रयास करें।';
+        },
+        onTtsStart() {
+          // Audio playback confirmed started on Android hardware
+        },
+        onTtsRange(info) {
+          if (info && typeof info.index === 'number') {
+            activeNativeTtsIdx = info.index;
+          }
+        },
+        onTtsDone() {
+          if (activeNativeTtsResolver) {
+            const r = activeNativeTtsResolver;
+            activeNativeTtsResolver = null;
+            r(true);
+          }
+        },
+        onTtsError(info) {
+          if (els.audioStatusText && info?.message) els.audioStatusText.textContent = info.message;
+          if (activeNativeTtsResolver) {
+            const r = activeNativeTtsResolver;
+            activeNativeTtsResolver = null;
+            r(true);
+          }
+        },
+        onImportJson(info) {
+          if (!info?.json) return;
+          importKnowledgeJsonString(info.json);
+        },
+        onExportResult(info) {
+          if (info?.ok) els.distillStatus.textContent = 'नॉलेज पैक फ़ोन में सफलतापूर्वक सेव हो गया ✓';
+          else els.distillStatus.textContent = `Export त्रुटि: ${info?.error || 'रद्द हुआ'}`;
+        }
+      };
+
+      function startVoiceListening(onTranscript) {
+        if (fsmState === 'LISTENING') {
+          // If user already spoke something before tapping Stop, process it instead of discarding!
+          const captured = listenLatestText.trim();
+          const cb = listenFinalCallback;
+          if (captured && cb) {
+            const tk = turnToken;
+            clearTimeout(listenSafetyTimer);
+            listenFinalCallback = null;
+            listenLatestText = '';
+            stopWebMicMeter();
+            if (isNativeAndroid()) {
+              try { window.AndroidAI.stopListen(); } catch { /* ignore */ }
+            }
+            if (recognition) {
+              try { recognition.onresult = null; recognition.onend = null; recognition.stop(); } catch { /* ignore */ }
+              recognition = null;
+            }
+            cb(captured, tk);
+            return;
+          }
+          cancelCurrentTurn();
+          playChime('stop');
+          return;
+        }
+        if (FSM_META[fsmState].locked) return;
+
+        // Branch 1: Native Android App (100% Real Vosk Offline Hindi or System SpeechRecognizer)
+        if (isNativeAndroid()) {
+          const myToken = ++turnToken;
+          listenLatestText = '';
+          listenFinalCallback = (txt) => {
+            if (myToken !== turnToken) return;
+            onTranscript(txt, myToken);
+          };
+          setFSMState('LISTENING');
+          setEmotion('listening');
+          const engLabel = settings.sttEngine === 'system' ? 'सिस्टम वॉइस' : 'Vosk ऑफ़लाइन हिंदी';
+          els.liveCaption.textContent = `माइक चालू है (${engLabel}) — बोलें… सुनना पूरा होने पर अपने-आप जवाब दूँ${g('गी', 'गा')}।`;
+          clearTimeout(listenSafetyTimer);
+          listenSafetyTimer = setTimeout(() => {
+            if (myToken === turnToken && fsmState === 'LISTENING') {
+              try { window.AndroidAI.stopListen(); } catch { /* ignore */ }
+              const txt = listenLatestText.trim();
+              const cb = listenFinalCallback;
+              listenFinalCallback = null;
+              listenLatestText = '';
+              if (txt && cb) cb(txt, myToken);
+              else { setEmotion('neutral'); setFSMState('IDLE'); }
+            }
+          }, 26000);
+          try {
+            window.AndroidAI.startListen(settings.sttEngine || 'vosk', settings.lang || 'hi-IN', Boolean(settings.preferOfflineStt));
+          } catch (e) {
+            listenFinalCallback = null;
+            setEmotion('neutral');
+            setFSMState('IDLE');
+            els.liveCaption.textContent = `माइक शुरू नहीं हो सका: ${e.message}`;
+          }
+          return;
+        }
+
+        // Branch 2: Web Browser SpeechRecognition + getUserMedia RMS Meter
+        const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!SR) {
+          playChime('stop');
+          els.liveCaption.textContent = 'इस ब्राउज़र में माइक/स्पीच ब्लॉक या असमर्थित है — कृपया Android ऐप (JigyasaAI-v1.0.apk) या Google Chrome इस्तेमाल करें, या नीचे लिखकर पूछें।';
+          els.chatInput.focus();
+          return;
+        }
+
+        playChime('listen');
+        const myToken = ++turnToken;
+        listenLatestText = '';
+        let finalText = '';
+        let finished = false;
+        listenFinalCallback = onTranscript;
+        setFSMState('LISTENING');
+        setEmotion('listening');
+        els.liveCaption.textContent = `मैं ध्यान से सुन ${g('रही हूँ', 'रहा हूँ')}… अपनी बात कहें। (सुनने के दौरान कोई टास्क नहीं चलेगा)`;
+        startWebMicMeter();
+
+        const finishListen = (errMsg = '') => {
+          if (finished || myToken !== turnToken) return;
+          finished = true;
+          clearTimeout(listenSafetyTimer);
+          stopWebMicMeter();
+          if (recognition) {
+            try { recognition.onresult = null; recognition.onend = null; recognition.onerror = null; recognition.abort(); } catch { /* ignore */ }
+            recognition = null;
+          }
+          const cb = listenFinalCallback;
+          listenFinalCallback = null;
+          const cleaned = (finalText || listenLatestText).trim();
+          listenLatestText = '';
+          if (!cleaned) {
+            setEmotion('neutral');
+            setFSMState('IDLE');
+            if (errMsg) els.liveCaption.textContent = errMsg;
+            return;
+          }
+          if (cb) cb(cleaned, myToken);
+        };
+
+        try {
+          recognition = new SR();
+          recognition.lang = settings.lang || 'hi-IN';
+          recognition.interimResults = true;
+          recognition.continuous = false;
+          recognition.maxAlternatives = 1;
+
+          recognition.onresult = (event) => {
+            if (myToken !== turnToken) return;
+            let interim = '';
+            for (let i = event.resultIndex; i < event.results.length; i++) {
+              const t = event.results[i][0].transcript;
+              if (event.results[i].isFinal) finalText += t + ' ';
+              else interim += t;
+            }
+            listenLatestText = (finalText + interim).trim();
+            els.liveCaption.textContent = `सुन ${g('रही हूँ', 'रहा हूँ')}: “${listenLatestText}”`;
+          };
+
+          recognition.onerror = (ev) => {
+            const code = ev?.error || '';
+            const map = {
+              'not-allowed': 'माइक अनुमति बंद है — ब्राउज़र सेटिंग में माइक्रोफ़ोन Allow करें या Android APK इस्तेमाल करें।',
+              'audio-capture': 'कोई कार्यरत माइक्रोफ़ोन नहीं मिला।',
+              'no-speech': 'आवाज़ सुनाई नहीं दी — दोबारा “बोलकर पूछें” दबाएँ।',
+              'network': 'ब्राउज़र स्पीच सेवा के लिए इंटरनेट चाहिए — ऑफ़लाइन सुनने हेतु Android APK इस्तेमाल करें।'
+            };
+            finishListen(map[code] || 'माइक से आवाज़ स्पष्ट नहीं मिली — दोबारा बोलें या लिखकर पूछें।');
+          };
+
+          recognition.onend = () => finishListen('');
+
+          listenSafetyTimer = setTimeout(() => finishListen('सुनने का समय समाप्त हुआ — दोबारा बोलें।'), 16000);
+          recognition.start();
+        } catch {
+          finishListen('माइक चालू नहीं हो सका — कृपया Chrome या Android APK में खोलें।');
+        }
+      }
+
+      function pickVoice() {
+        if (!('speechSynthesis' in window)) return null;
+        const voices = window.speechSynthesis.getVoices() || [];
+        if (!voices.length) return null;
+        const wantLang = (settings.lang || 'hi-IN').toLowerCase().slice(0, 2);
+        const isFemale = settings.character === 'female';
+        const genderHints = isFemale
+          ? ['female', 'kalpana', 'swara', 'neerja', 'heera', 'zira', 'samantha', 'priya', 'ananya', 'lekha', 'google हिन्दी']
+          : ['male', 'madhur', 'prabhat', 'ravi', 'david', 'daniel', 'hemant', 'alex', 'rishi'];
+
+        const matchingLang = voices.filter((v) => v.lang.toLowerCase().startsWith(wantLang));
+        const pool = matchingLang.length ? matchingLang : voices;
+        for (const hint of genderHints) {
+          const hit = pool.find((v) => v.name.toLowerCase().includes(hint));
+          if (hit) return hit;
+        }
+        return pool[0];
+      }
+
+      function splitTextChunks(text, maxLen = 220) {
+        const out = [];
+        let start = 0;
+        while (start < text.length) {
+          if (text.length - start <= maxLen) {
+            out.push(text.slice(start).trim());
+            break;
+          }
+          let cut = -1;
+          for (let i = start + maxLen; i > start + 80; i--) {
+            if ('।.?!\n'.includes(text[i])) { cut = i + 1; break; }
+          }
+          if (cut === -1) {
+            for (let i = start + maxLen; i > start + 80; i--) {
+              if (text[i] === ' ' || text[i] === ',') { cut = i + 1; break; }
+            }
+          }
+          if (cut === -1) cut = start + maxLen;
+          const part = text.slice(start, cut).trim();
+          if (part) out.push(part);
+          start = cut;
+        }
+        return out.filter(Boolean);
+      }
+
+      function speakWithLipSync(text, token, emotionAfter = 'neutral') {
+        return new Promise((resolve) => {
+          if (token !== turnToken) return resolve(false);
+
+          const spoken = text
+            .replace(/```[\s\S]*?```/g, ' — मैंने कोड स्क्रीन पर दिखा दिया है। ')
+            .replace(/[#*_`>]/g, '')
+            .replace(/\s+/g, ' ')
+            .trim();
+          const shortCaption = spoken.length > 210 ? spoken.slice(0, 207) + '…' : spoken;
+          els.liveCaption.textContent = shortCaption;
+
+          setFSMState('SPEAKING');
+          setEmotion('speaking');
+
+          let idx = 0;
+          let nodDir = 1;
+          const stepMs = Math.max(58, Math.round(92 / settings.rate));
+          const maxDurationMs = Math.min(45000, Math.max(2400, spoken.length * (90 / settings.rate)));
+          const startedAt = Date.now();
+          let finished = false;
+          let safetyTimer = null;
+
+          const finish = () => {
+            if (finished) return;
+            finished = true;
+            clearInterval(speechSimTimer);
+            clearTimeout(safetyTimer);
+            activeNativeTtsResolver = null;
+            setViseme('REST');
+            headNodOffset = 0;
+            setEmotion(emotionAfter);
+            resolve(token === turnToken);
+          };
+
+          speechSimTimer = setInterval(() => {
+            if (token !== turnToken) return finish();
+            if (isNativeAndroid() && activeNativeTtsIdx > idx) idx = activeNativeTtsIdx;
+            const ch = spoken[idx % Math.max(1, spoken.length)];
+            setViseme(charToViseme(ch), 0.8 + Math.random() * 0.25);
+            if (!motionPaused) {
+              if (idx % 6 === 0) {
+                nodDir *= -1;
+                headNodOffset = nodDir * 1.6;
+                applyHeadTransform();
+              }
+              const handShift = 304 + Math.sin(idx * 0.55) * 6;
+              const handRot = -8 + Math.cos(idx * 0.4) * 5;
+              els.gestureHand.setAttribute('transform', `translate(248 ${handShift}) rotate(${handRot})`);
+            }
+            idx++;
+            if (Date.now() - startedAt > maxDurationMs + 3000) finish();
+          }, stepMs);
+
+          if (!settings.voiceOut) {
+            safetyTimer = setTimeout(finish, Math.min(9000, Math.max(1600, spoken.length * 40)));
+            return;
+          }
+
+          // Branch 1: Native Android TextToSpeech with exact onRangeStart lip-sync!
+          if (isNativeAndroid()) {
+            activeNativeTtsSpoken = spoken;
+            activeNativeTtsIdx = 0;
+            activeNativeTtsResolver = () => finish();
+            safetyTimer = setTimeout(finish, maxDurationMs + 3500);
+            try {
+              window.AndroidAI.speak(spoken, settings.lang || 'hi-IN', settings.character, Number(settings.rate) || 1.0);
+            } catch {
+              finish();
+            }
+            return;
+          }
+
+          // Branch 2: Web Browser speechSynthesis with chunking fix for Chrome 15s cutoff bug
+          if (!('speechSynthesis' in window)) {
+            safetyTimer = setTimeout(finish, Math.min(8000, Math.max(1800, spoken.length * 42)));
+            return;
+          }
+
+          const chunks = splitTextChunks(spoken, 210);
+          let cIdx = 0;
+          try {
+            window.speechSynthesis.cancel();
+            if (typeof window.speechSynthesis.resume === 'function') window.speechSynthesis.resume();
+          } catch { /* ignore */ }
+
+          const speakNext = () => {
+            if (finished || token !== turnToken) return finish();
+            if (cIdx >= chunks.length) return finish();
+            const chunk = chunks[cIdx++];
+            const utter = new SpeechSynthesisUtterance(chunk);
+            utter.lang = settings.lang || 'hi-IN';
+            utter.rate = settings.rate || 1.0;
+            utter.pitch = settings.character === 'female' ? 1.12 : 0.9;
+            const voice = pickVoice();
+            if (voice) utter.voice = voice;
+            utter.onboundary = (ev) => {
+              if (ev.charIndex !== undefined && ev.charIndex >= 0) idx = ev.charIndex;
+            };
+            utter.onend = () => speakNext();
+            utter.onerror = () => {
+              // Keep graceful lip-sync cadence briefly even if audio blocked in iframe
+              safetyTimer = setTimeout(finish, Math.min(3500, Math.max(1200, chunk.length * 26)));
+            };
+            try {
+              window.speechSynthesis.speak(utter);
+            } catch {
+              finish();
+            }
+          };
+          safetyTimer = setTimeout(finish, maxDurationMs + 3000);
+          speakNext();
+        });
+      }
+
+      // ============================================================
+      // 8. HYBRID SEMANTIC + CORRECTION-FIRST OFFLINE BRAIN
+      // ============================================================
+      const STOPWORDS = new Set([
+        'है', 'हैं', 'का', 'की', 'के', 'को', 'में', 'पर', 'से', 'और', 'या', 'एक', 'यह', 'वह', 'क्या', 'क्यों',
+        'कैसे', 'मुझे', 'तुम', 'आप', 'करो', 'बताओ', 'होता', 'होती', 'था', 'थे', 'भी', 'तो', 'कि', 'जो',
+        'the', 'is', 'are', 'in', 'on', 'to', 'of', 'a', 'an', 'for', 'and', 'or', 'what', 'how', 'why',
+        'me', 'you', 'please', 'tell', 'explain', 'write', 'can', 'do'
+      ]);
+
+      function normalizeText(text) {
+        return String(text || '')
+          .toLowerCase()
+          .replace(/[^\p{L}\p{M}\p{N}\s+.#]/gu, ' ')
+          .replace(/\s+/g, ' ')
+          .trim();
+      }
+
+      function tokenize(text) {
+        const clean = normalizeText(text);
+        if (!clean) return [];
+        return clean.split(' ').filter((w) => w.length > 1 && !STOPWORDS.has(w));
+      }
+
+      function bigrams(str) {
+        const s = normalizeText(str).replace(/\s+/g, '');
+        const out = new Set();
+        for (let i = 0; i < s.length - 1; i++) out.add(s.slice(i, i + 2));
+        return out;
+      }
+
+      function scoreMemory(query, mem) {
+        const qNorm = normalizeText(query);
+        const mNorm = normalizeText(mem.question);
+        if (!qNorm) return 0;
+        if (qNorm === mNorm) return mem.type === 'correction' ? 2.5 : 1.4;
+
+        const qTokens = tokenize(query);
+        const mTokens = new Set([...tokenize(mem.question), ...(mem.tags || []).flatMap(tokenize)]);
+        const ansTokens = new Set(tokenize(mem.answer).slice(0, 40));
+
+        let tokenOverlap = 0;
+        qTokens.forEach((t) => {
+          if (mTokens.has(t)) tokenOverlap += 1.0;
+          else if (ansTokens.has(t)) tokenOverlap += 0.35;
+          else {
+            // partial stem match for Hindi/English morphology
+            for (const mt of mTokens) {
+              if (mt.length >= 3 && t.length >= 3 && (mt.startsWith(t.slice(0, 3)) || t.startsWith(mt.slice(0, 3)))) {
+                tokenOverlap += 0.52;
+                break;
+              }
+            }
+          }
+        });
+        const tokScore = qTokens.length ? tokenOverlap / Math.max(1, qTokens.length) : 0;
+
+        // Character bigram Jaccard for typo / matra tolerance
+        const qBi = bigrams(query);
+        const mBi = bigrams(mem.question + ' ' + (mem.tags || []).join(' '));
+        let inter = 0;
+        qBi.forEach((b) => { if (mBi.has(b)) inter++; });
+        const biScore = (qBi.size + mBi.size) ? (2 * inter) / (qBi.size + mBi.size) : 0;
+
+        let base = tokScore * 0.72 + biScore * 0.38;
+        if (mem.answer && mNorm.includes(qNorm) && qNorm.length > 5) base += 0.32;
+        if (mem.type === 'correction' || mem.priority >= 2) base *= 2.0; // Correction Override Boost!
+        base *= (0.75 + (mem.confidence || 0.9) * 0.25);
+        return base;
+      }
+
+      function searchOfflineMemory(query) {
+        const ranked = memories
+          .map((m) => ({ mem: m, score: scoreMemory(query, m) }))
+          .sort((a, b) => b.score - a.score);
+        return ranked;
+      }
+
+      function detectInlineCorrection(text) {
+        const patterns = [
+          /^(?:नहीं|ना|गलत(?:\s*है)?|nope|wrong|no)[,:\s-]+(?:सही जवाब(?:\s*है)?|actually|the answer is|correction)?[,:\s-]*(.+)$/i,
+          /^(?:याद रखो(?:\s*कि)?|सीख लो(?:\s*कि)?|remember(?:\s*that)?|learn(?:\s*that)?)[,:\s-]+(.+)$/i
+        ];
+        for (const p of patterns) {
+          const m = text.trim().match(p);
+          if (m && m[1] && m[1].trim().length >= 3) return m[1].trim();
+        }
+        return null;
+      }
+
+      // Built-in safe math expression helper (no eval!)
+      function trySafeMath(text) {
+        const cleaned = text.replace(/[^0-9+\-*/().%\s]/g, '').trim();
+        if (!/^[\d\s+\-*/().%]+$/.test(cleaned) || !/[+\-*/%]/.test(cleaned) || cleaned.length < 3) return null;
+        try {
+          // Strict recursive-descent arithmetic evaluator
+          const tokens = cleaned.match(/\d+(?:\.\d+)?|[+\-*/()%]/g);
+          if (!tokens) return null;
+          let pos = 0;
+          const peek = () => tokens[pos];
+          const consume = () => tokens[pos++];
+          const parseExpr = () => {
+            let val = parseTerm();
+            while (peek() === '+' || peek() === '-') {
+              const op = consume();
+              const rhs = parseTerm();
+              val = op === '+' ? val + rhs : val - rhs;
+            }
+            return val;
+          };
+          const parseTerm = () => {
+            let val = parseFactor();
+            while (peek() === '*' || peek() === '/' || peek() === '%') {
+              const op = consume();
+              const rhs = parseFactor();
+              if (op === '*') val *= rhs;
+              else if (op === '/') { if (rhs === 0) throw new Error('div0'); val /= rhs; }
+              else val %= rhs;
+            }
+            return val;
+          };
+          const parseFactor = () => {
+            if (peek() === '(') { consume(); const v = parseExpr(); if (consume() !== ')') throw new Error('paren'); return v; }
+            if (peek() === '-') { consume(); return -parseFactor(); }
+            const num = parseFloat(consume());
+            if (Number.isNaN(num)) throw new Error('nan');
+            return num;
+          };
+          const result = parseExpr();
+          if (pos !== tokens.length || !Number.isFinite(result)) return null;
+          return `${cleaned} = ${Number(result.toFixed(6))}`;
+        } catch {
+          return null;
+        }
+      }
+
+      function buildSystemPrompt() {
+        const name = settings.character === 'female' ? 'आन्या' : 'आर्यन';
+        const behaviors = memories
+          .filter((m) => m.type === 'behavior' || m.type === 'correction')
+          .slice(0, 8)
+          .map((m) => `- ${m.question}: ${m.answer}`)
+          .join('\n');
+        return `आप ${name} हैं — एक अत्यंत विनम्र, तार्किक, PhD-स्तरीय विद्वान और सेल्फ-लर्निंग एआई साथी। किसी भी जटिल विषय को सरल, प्रमाण-आधारित हिंदी (या यूज़र की भाषा) में समझाएँ। अपनी सीमाओं के प्रति ईमानदार रहें। अगर यूज़र आपको सुधारता है तो धन्यवाद कहें और नया नियम अपनाएँ।\n\nसीखे हुए नियम व सुधार:\n${behaviors || '(अभी कोई अतिरिक्त नियम नहीं)'}`;
+      }
+
+      async function callLocalLLM(prompt) {
+        const res = await fetch(settings.localUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            model: settings.localModel || 'qwen2.5:7b',
+            messages: [
+              { role: 'system', content: buildSystemPrompt() },
+              { role: 'user', content: prompt }
+            ],
+            temperature: 0.45
+          })
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        const text = data?.choices?.[0]?.message?.content;
+        if (!text) throw new Error('खाली उत्तर मिला');
+        return text.trim();
+      }
+
+      async function callGeminiAPI(prompt, imageBase64 = '') {
+        if (!settings.geminiKey) throw new Error('Gemini API Key सेट नहीं है');
+        const model = (settings.geminiModel || 'gemini-2.5-flash').trim();
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+        const parts = [{ text: prompt }];
+        if (imageBase64) {
+          const match = imageBase64.match(/^data:(image\/[^;]+);base64,(.+)$/);
+          if (match) parts.push({ inlineData: { mimeType: match[1], data: match[2] } });
+        }
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': settings.geminiKey.trim()
+          },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: buildSystemPrompt() }] },
+            contents: [{ role: 'user', parts }],
+            generationConfig: { temperature: 0.5 }
+          })
+        });
+        if (!res.ok) {
+          let errMsg = `HTTP ${res.status}`;
+          try { const d = await res.json(); if (d?.error?.message) errMsg = d.error.message; } catch { /* ignore */ }
+          throw new Error(errMsg);
+        }
+        const data = await res.json();
+        const text = data?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('').trim();
+        if (!text) throw new Error('Gemini से खाली उत्तर मिला');
+        return text;
+      }
+
+      async function generateHybridReply(query) {
+        // 1. Check inline correction / teaching intent first
+        const inlineTeach = detectInlineCorrection(query);
+        if (inlineTeach) {
+          const targetQ = lastUserPrompt && !detectInlineCorrection(lastUserPrompt)
+            ? lastUserPrompt
+            : 'नया सिखाया गया नियम';
+          await addOrUpdateMemory({
+            type: 'correction',
+            question: targetQ,
+            answer: inlineTeach,
+            tags: [...tokenize(targetQ), 'सुधार', 'correction'],
+            priority: 2,
+            confidence: 1.0,
+            source: 'सीधा संवाद सुधार'
+          });
+          removeFromCurious(targetQ);
+          return {
+            text: `हाँ, ठीक है! मेरी गलती बताने के लिए धन्यवाद। मैंने इसे ध्यान से समझ लिया है और उच्च प्राथमिकता के साथ अपनी ऑफ़लाइन याददाश्त में सेव कर लिया है:\n\n“${inlineTeach}”\n\nअगली बार जब भी “${targetQ}” पूछा जाएगा, मैं यही सही जवाब ${g('दूँगी', 'दूँगा')}।`,
+            source: 'सीखी गई सुधार स्मृति (Saved)',
+            emotion: 'apologetic',
+            learned: true
+          };
+        }
+
+        // 2. Check safe arithmetic offline calculator
+        const mathAns = trySafeMath(query);
+        if (mathAns) {
+          return {
+            text: `ऑफ़लाइन गणना इंजन के अनुसार सटीक उत्तर है:\n${mathAns}\n\nयदि आप इसका चरण-दर-चरण प्रमाण चाहते हैं तो बताइएगा।`,
+            source: 'ऑफ़लाइन गणित इंजन',
+            emotion: 'speaking'
+          };
+        }
+
+        // 3. Offline RAG search (Corrections always have 2.0× priority boost)
+        const ranked = searchOfflineMemory(query);
+        const top = ranked[0];
+
+        // Always prioritize explicit user corrections immediately even in online/local mode!
+        if (top && top.mem.type === 'correction' && top.score >= 0.65) {
+          top.mem.hits = (top.mem.hits || 0) + 1;
+          await persistAll();
+          return {
+            text: top.mem.answer,
+            code: top.mem.code || '',
+            codeLang: top.mem.codeLang || '',
+            source: 'सुधार स्मृति (Priority #1)',
+            emotion: 'speaking'
+          };
+        }
+
+        // High-confidence offline hit when offline mode or no LLM needed
+        const strongOffline = top && top.score >= 0.56;
+        if (settings.mode === 'offline' || (settings.mode === 'hybrid' && strongOffline)) {
+          if (strongOffline) {
+            top.mem.hits = (top.mem.hits || 0) + 1;
+            await persistAll();
+            const prefix = top.mem.type === 'visual' ? 'आपकी सिखाई हुई विज़ुअल स्मृति के आधार पर:\n' : '';
+            return {
+              text: prefix + top.mem.answer,
+              code: top.mem.code || '',
+              codeLang: top.mem.codeLang || '',
+              source: `${top.mem.source} (मैच ${Math.min(99, Math.round(top.score * 100))}%)`,
+              emotion: 'speaking'
+            };
+          }
+        }
+
+        // 4. Local LLM attempt (only when explicitly selected or opted-in for hybrid mode)
+        if ((settings.mode === 'local' || (settings.mode === 'hybrid' && settings.enableLocalLLM)) && settings.localUrl) {
+          try {
+            const ans = await callLocalLLM(query);
+            if (settings.autoCache) {
+              await addOrUpdateMemory({
+                type: 'distilled',
+                question: query,
+                answer: ans,
+                tags: tokenize(query).slice(0, 6),
+                priority: 1,
+                confidence: 0.88,
+                source: `लोकल LLM (${settings.localModel})`
+              });
+            }
+            return {
+              text: ans,
+              source: `लोकल LLM (${settings.localModel})`,
+              emotion: 'speaking'
+            };
+          } catch (e) {
+            if (settings.mode === 'local') {
+              return {
+                text: `लोकल LLM से संपर्क नहीं हो पाया (${e.message})। कृपया सेटिंग्स में Ollama / LM Studio URL जाँचें, या हाइब्रिड/ऑफ़लाइन मोड चुनें।`,
+                source: 'लोकल LLM त्रुटि',
+                emotion: 'curious'
+              };
+            }
+          }
+        }
+
+        // 5. Online Gemini API attempt (when key configured)
+        if ((settings.mode === 'gemini' || settings.mode === 'hybrid') && settings.geminiKey) {
+          try {
+            const ans = await callGeminiAPI(query);
+            if (settings.autoCache) {
+              await addOrUpdateMemory({
+                type: 'distilled',
+                question: query,
+                answer: ans,
+                tags: tokenize(query).slice(0, 6),
+                priority: 1,
+                confidence: 0.92,
+                source: `Gemini → ऑफ़लाइन कैश`
+              });
+            }
+            return {
+              text: ans,
+              source: settings.autoCache ? 'ऑनलाइन Gemini (ऑफ़लाइन सेव ✓)' : 'ऑनलाइन Gemini',
+              emotion: 'speaking'
+            };
+          } catch (e) {
+            if (settings.mode === 'gemini') {
+              return {
+                text: `Gemini API कॉल विफल रहा: ${e.message}। कृपया सेटिंग्स में API Key और मॉडल ID जाँचें।`,
+                source: 'Gemini त्रुटि',
+                emotion: 'curious'
+              };
+            }
+          }
+        }
+
+        // 6. Medium offline match fallback
+        if (top && top.score >= 0.28) {
+          return {
+            text: `मेरे पास ऑफ़लाइन इसके बारे में आंशिक जानकारी है:\n\n${top.mem.answer}\n\nचूँकि यह पूरा सटीक मेल नहीं है — क्या आप मुझे इसका और सटीक उत्तर सिखाना चाहेंगे? नीचे “👎 सुधारें” या “सिखाएँ” टैब इस्तेमाल करें।`,
+            code: top.mem.code || '',
+            codeLang: top.mem.codeLang || '',
+            source: 'आंशिक ऑफ़लाइन मैच (सुधार आमंत्रित)',
+            emotion: 'curious'
+          };
+        }
+
+        // 7. Active Curiosity: Honestly admit ignorance and ask the user to teach!
+        await addCuriousQuestion(query);
+        return {
+          text: `मैं ईमानदारी से ${g('कहूँगी', 'कहूँगा')} — मेरे वर्तमान ऑफ़लाइन ज्ञानकोश में “${query}” के बारे में पक्की जानकारी अभी नहीं है। गलत अंदाज़ा लगाने के बजाय मैं आपसे सीखना ${g('चाहती हूँ', 'चाहता हूँ')}।\n\nक्या आप बता सकते हैं इसका सही जवाब क्या है? आप सीधे यहीं लिख सकते हैं “सही जवाब है: …” या ऊपर “सिखाएँ” टैब में मैंने इसे आपके लिए सहेज लिया है!`,
+          source: 'जिज्ञासा मोड (सीखने को तैयार)',
+          emotion: 'curious'
+        };
+      }
+
+      // ============================================================
+      // 9. TURN ORCHESTRATION (LISTEN -> GAP -> WORK -> SPEAK -> GAP)
+      // ============================================================
+      async function executeTurn(userText, existingToken = null) {
+        const text = userText.trim();
+        if (!text) return;
+
+        const myToken = existingToken ?? ++turnToken;
+        addChatMessage('user', text, 'आप');
+
+        // GAP 1: Human-like pause between finishing listening/input & starting task
+        setFSMState('GAP_AFTER_LISTEN');
+        const ok1 = await sleepTurn(settings.gapMs, myToken);
+        if (!ok1) return;
+
+        // WORKING: Mic strictly LOCKED while researching/reasoning
+        setFSMState('WORKING');
+        setEmotion('thinking');
+        playChime('work');
+        els.liveCaption.textContent = `सोच ${g('रही हूँ', 'रहा हूँ')} और ऑफ़लाइन/ऑनलाइन ज्ञान जाँच ${g('रही हूँ', 'रहा हूँ')}… (इस समय सुनना बंद है)`;
+
+        // Slight visual cadence so user clearly perceives non-overlapping thinking step
+        await sleepTurn(Math.min(550, Math.round(settings.gapMs * 0.7)), myToken);
+        if (myToken !== turnToken) return;
+
+        const reply = await generateHybridReply(text);
+        if (myToken !== turnToken) return;
+
+        if (!detectInlineCorrection(text)) {
+          lastUserPrompt = text;
+        }
+
+        if (reply.learned) {
+          setFSMState('LEARNING');
+          setEmotion('learning');
+          playChime('learn');
+          await sleepTurn(700, myToken);
+          if (myToken !== turnToken) return;
+        }
+
+        const msgId = addChatMessage('ai', reply.text, reply.source, {
+          promptFor: text,
+          code: reply.code,
+          codeLang: reply.codeLang
+        });
+        lastAiMessageId = msgId;
+
+        // SPEAKING: Live lip-sync + voice output, mic strictly LOCKED
+        const okSpeak = await speakWithLipSync(reply.text, myToken, reply.emotion === 'curious' ? 'curious' : 'neutral');
+        if (!okSpeak) return;
+
+        // GAP 2: Natural cooldown before listening again
+        setFSMState('GAP_AFTER_SPEAK');
+        const ok2 = await sleepTurn(settings.gapMs, myToken);
+        if (!ok2) return;
+
+        if (settings.autoTurn && (isNativeAndroid() || 'SpeechRecognition' in window || 'webkitSpeechRecognition' in window)) {
+          setFSMState('IDLE');
+          startVoiceListening((spoken, tk) => executeTurn(spoken, tk));
+        } else {
+          setFSMState('IDLE');
+          els.liveCaption.textContent = 'अपनी अगली बात कहें या लिखें — मैं तैयार हूँ।';
+        }
+      }
+
+      // ============================================================
+      // 10. MEMORY CRUD & CURIOUS QUEUE
+      // ============================================================
+      async function persistAll() {
+        await Promise.all([
+          idb.set(MEMORY_KEY, memories),
+          idb.set(CURIOUS_KEY, curiousQueue),
+          idb.set(SETTINGS_KEY, settings)
+        ]);
+        if (isNativeAndroid()) {
+          try {
+            window.AndroidAI.saveMemoryFile(JSON.stringify({ version: 1, memories, curiousQueue, settings }));
+          } catch { /* ignore */ }
+        }
+        updateStatsAndBadge();
+        renderMemoryList();
+        renderCuriosityList();
+      }
+
+      async function addOrUpdateMemory(entry) {
+        const qNorm = normalizeText(entry.question);
+        const existingIdx = memories.findIndex((m) => normalizeText(m.question) === qNorm && m.type === entry.type);
+        const obj = {
+          id: existingIdx >= 0 ? memories[existingIdx].id : 'mem-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+          type: entry.type || 'fact',
+          question: entry.question.trim(),
+          answer: entry.answer.trim(),
+          code: entry.code || '',
+          codeLang: entry.codeLang || '',
+          image: entry.image || '',
+          tags: Array.isArray(entry.tags) ? entry.tags.filter(Boolean) : tokenize(entry.tags || ''),
+          priority: entry.priority ?? (entry.type === 'correction' ? 2 : 1),
+          confidence: entry.confidence ?? 0.95,
+          hits: existingIdx >= 0 ? (memories[existingIdx].hits || 0) : 0,
+          source: entry.source || 'यूज़र ने सिखाया',
+          createdAt: Date.now()
+        };
+        if (existingIdx >= 0) memories[existingIdx] = obj;
+        else memories.unshift(obj);
+        await persistAll();
+        return obj;
+      }
+
+      async function addCuriousQuestion(q) {
+        const norm = normalizeText(q);
+        if (!norm || curiousQueue.some((c) => normalizeText(c.question) === norm)) return;
+        curiousQueue.unshift({ id: 'q-' + Date.now(), question: q.trim(), askedAt: Date.now() });
+        if (curiousQueue.length > 20) curiousQueue.pop();
+        await persistAll();
+      }
+
+      function removeFromCurious(q) {
+        const norm = normalizeText(q);
+        curiousQueue = curiousQueue.filter((c) => normalizeText(c.question) !== norm);
+      }
+
+      function updateStatsAndBadge() {
+        els.statTotal.textContent = String(memories.length);
+        els.statCorrections.textContent = String(memories.filter((m) => m.type === 'correction' || m.priority >= 2).length);
+        els.statCurious.textContent = String(curiousQueue.length);
+        els.curiosityCountPill.textContent = String(curiousQueue.length);
+
+        const hasGemini = Boolean(settings.geminiKey.trim());
+        const mode = settings.mode;
+        if (mode === 'offline') {
+          els.brainStatusLabel.textContent = 'सिर्फ़ ऑफ़लाइन';
+          els.brainStatusDot.style.background = 'var(--success)';
+        } else if (mode === 'local') {
+          els.brainStatusLabel.textContent = 'लोकल LLM मोड';
+          els.brainStatusDot.style.background = 'var(--primary)';
+        } else if (mode === 'gemini' || (mode === 'hybrid' && hasGemini)) {
+          els.brainStatusLabel.textContent = hasGemini ? 'हाइब्रिड + Gemini' : 'Gemini Key चाहिए';
+          els.brainStatusDot.style.background = hasGemini ? 'var(--success)' : 'var(--warning)';
+        } else {
+          els.brainStatusLabel.textContent = 'हाइब्रिड (ऑफ़लाइन रेडी)';
+          els.brainStatusDot.style.background = 'var(--success)';
+        }
+      }
+
+      // ============================================================
+      // 11. SAFE DOM RENDERING (Zero innerHTML injection risks!)
+      // ============================================================
+      function el(tag, className, text) {
+        const node = document.createElement(tag);
+        if (className) node.className = className;
+        if (text !== undefined && text !== null) node.textContent = String(text);
+        return node;
+      }
+
+      function addChatMessage(role, text, source, extra = {}) {
+        const id = 'msg-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5);
+        chatHistory.push({ id, role, text, source, ...extra });
+
+        const wrap = el('div', `flex flex-col ${role === 'user' ? 'items-end' : 'items-start'} gap-1`);
+        const bubble = el(
+          'div',
+          `max-w-[92%] sm:max-w-[85%] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed border ${
+            role === 'user'
+              ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-transparent rounded-br-sm'
+              : 'bg-[var(--background)] text-[var(--foreground)] border-[var(--border)] rounded-bl-sm'
+          }`
+        );
+
+        const body = el('div', 'whitespace-pre-wrap break-words', text);
+        bubble.appendChild(body);
+
+        if (extra.code) {
+          const codeBox = el('div', 'mt-2.5 rounded-xl overflow-hidden code-surface');
+          const bar = el('div', 'flex items-center justify-between px-3 py-1.5 border-b border-[var(--border)] text-xs text-[var(--muted-foreground)]');
+          bar.appendChild(el('span', 'font-mono uppercase', extra.codeLang || 'code'));
+          const copyBtn = el('button', 'text-xs font-medium text-[var(--primary)] cursor-pointer hover:underline', 'कॉपी करें');
+          copyBtn.type = 'button';
+          copyBtn.addEventListener('click', () => {
+            if (isNativeAndroid()) {
+              try {
+                window.AndroidAI.copyText(extra.code);
+                copyBtn.textContent = 'कॉपी हो गया ✓';
+                setTimeout(() => { copyBtn.textContent = 'कॉपी करें'; }, 1400);
+                return;
+              } catch { /* fallback below */ }
+            }
+            navigator.clipboard?.writeText(extra.code).then(() => {
+              copyBtn.textContent = 'कॉपी हो गया ✓';
+              setTimeout(() => { copyBtn.textContent = 'कॉपी करें'; }, 1400);
+            }).catch(() => {});
+          });
+          bar.appendChild(copyBtn);
+          const pre = el('pre', 'p-3 overflow-x-auto text-xs font-mono leading-relaxed text-[var(--foreground)]');
+          pre.appendChild(el('code', '', extra.code));
+          codeBox.append(bar, pre);
+          bubble.appendChild(codeBox);
+        }
+
+        wrap.appendChild(bubble);
+
+        // Metadata + Feedback / Correction bar
+        const meta = el('div', `flex flex-wrap items-center gap-2 text-xs text-[var(--muted-foreground)] px-1 ${role === 'user' ? 'justify-end' : ''}`);
+        meta.appendChild(el('span', '', source));
+
+        if (role === 'ai' && extra.promptFor) {
+          const upBtn = el('button', 'px-2 py-0.5 rounded-md border border-[var(--border)] hover:border-[var(--success)] hover:text-[var(--success)] cursor-pointer', '👍 सही');
+          upBtn.type = 'button';
+          upBtn.addEventListener('click', async () => {
+            const ranked = searchOfflineMemory(extra.promptFor);
+            if (ranked[0] && ranked[0].score > 0.3) {
+              ranked[0].mem.confidence = Math.min(1, (ranked[0].mem.confidence || 0.9) + 0.04);
+              await persistAll();
+            }
+            upBtn.textContent = '✓ पसंद सहेजी';
+            upBtn.disabled = true;
+            setFSMState('LEARNING');
+            setEmotion('learning');
+            await sleepTurn(600, turnToken);
+            if (fsmState === 'LEARNING') { setEmotion('neutral'); setFSMState('IDLE'); }
+          });
+
+          const downBtn = el('button', 'px-2 py-0.5 rounded-md border border-[var(--border)] hover:border-[var(--error)] hover:text-[var(--error)] cursor-pointer', '👎 सुधारें');
+          downBtn.type = 'button';
+
+          const corrBox = el('form', 'hidden w-full mt-1.5 rounded-xl corr-form-box p-2.5 space-y-2');
+          const corrLabel = el('div', 'text-xs font-medium text-[var(--foreground)]', `“${extra.promptFor.slice(0, 60)}” का सही जवाब क्या होना चाहिए?`);
+          const corrInput = el('textarea', 'w-full rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 py-1.5 text-xs text-[var(--foreground)]');
+          corrInput.rows = 2;
+          corrInput.placeholder = `यहाँ सही उत्तर लिखें — मैं इसे हमेशा के लिए याद ${g('रखूँगी', 'रखूँगा')}…`;
+          const corrActions = el('div', 'flex justify-end gap-2');
+          const corrCancel = el('button', 'text-xs px-2.5 py-1 rounded-lg border border-[var(--border)] cursor-pointer', 'रद्द करें');
+          corrCancel.type = 'button';
+          const corrSave = el('button', 'text-xs px-3 py-1 rounded-lg bg-[var(--success)] text-[var(--primary-foreground)] font-semibold cursor-pointer', 'सुधार सिखाएँ');
+          corrSave.type = 'submit';
+          corrActions.append(corrCancel, corrSave);
+          corrBox.append(corrLabel, corrInput, corrActions);
+
+          downBtn.addEventListener('click', () => {
+            corrBox.classList.toggle('hidden');
+            if (!corrBox.classList.contains('hidden')) corrInput.focus();
+          });
+          corrCancel.addEventListener('click', () => corrBox.classList.add('hidden'));
+          corrBox.addEventListener('submit', async (ev) => {
+            ev.preventDefault();
+            const ans = corrInput.value.trim();
+            if (!ans) return;
+            await addOrUpdateMemory({
+              type: 'correction',
+              question: extra.promptFor,
+              answer: ans,
+              tags: [...tokenize(extra.promptFor), 'सुधार', 'correction'],
+              priority: 2,
+              confidence: 1.0,
+              source: '👎 चैट सुधार (Priority)'
+            });
+            removeFromCurious(extra.promptFor);
+            corrBox.classList.add('hidden');
+            downBtn.textContent = '✓ सुधार सीख लिया';
+            downBtn.disabled = true;
+
+            const tk = ++turnToken;
+            setFSMState('LEARNING');
+            setEmotion('apologetic');
+            const ack = `हाँ ठीक है, अगली बार से मैं ध्यान ${g('रखूँगी', 'रखूँगा')}। मैंने “${extra.promptFor}” का सही उत्तर अपनी स्थायी याददाश्त में सुधार लिया है।`;
+            addChatMessage('ai', ack, 'सुधार सीख लिया गया ✓');
+            await sleepTurn(450, tk);
+            if (tk !== turnToken) return;
+            await speakWithLipSync(ack, tk, 'neutral');
+            setFSMState('IDLE');
+          });
+
+          meta.append(upBtn, downBtn);
+          wrap.append(meta, corrBox);
+        } else {
+          wrap.appendChild(meta);
+        }
+
+        els.chatMessages.appendChild(wrap);
+        els.chatMessages.scrollTop = els.chatMessages.scrollHeight;
+        return id;
+      }
+
+      const TYPE_LABELS = {
+        correction: 'सुधार (Priority)',
+        fact: 'ज्ञान / तथ्य',
+        code: 'कोडिंग स्किल',
+        behavior: 'संवाद व्यवहार',
+        visual: 'विज़ुअल कॉन्सेप्ट',
+        distilled: 'ऑनलाइन से कैश्ड'
+      };
+
+      function renderMemoryList() {
+        const q = (els.memorySearch.value || '').trim().toLowerCase();
+        const cat = els.memoryFilter.value || 'all';
+        const filtered = memories.filter((m) => {
+          if (cat !== 'all' && m.type !== cat) return false;
+          if (!q) return true;
+          return (
+            m.question.toLowerCase().includes(q) ||
+            m.answer.toLowerCase().includes(q) ||
+            (m.tags || []).join(' ').toLowerCase().includes(q)
+          );
+        });
+
+        els.memoryList.replaceChildren();
+        if (!filtered.length) {
+          els.memoryList.appendChild(el('div', 'text-xs text-[var(--muted-foreground)] text-center py-8 border border-dashed border-[var(--border)] rounded-xl', 'कोई मेल खाने वाली याददाश्त नहीं मिली। “सिखाएँ” टैब से नया ज्ञान जोड़ें!'));
+          return;
+        }
+
+        filtered.forEach((m) => {
+          const card = el('article', 'rounded-xl border border-[var(--border)] bg-[var(--background)] p-3.5 space-y-2');
+          const top = el('div', 'flex flex-wrap items-center justify-between gap-2');
+          const badge = el(
+            'span',
+            `text-xs font-medium px-2 py-0.5 rounded-full border ${
+              m.type === 'correction' || m.priority >= 2
+                ? 'corr-badge'
+                : 'border-[var(--border)] text-[var(--muted-foreground)] bg-[var(--card)]'
+            }`,
+            TYPE_LABELS[m.type] || m.type
+          );
+
+          const actions = el('div', 'flex items-center gap-2 text-xs');
+          actions.appendChild(el('span', 'text-[var(--muted-foreground)] font-mono tabular-nums', `${Math.round((m.confidence || 0.9) * 100)}%`));
+          const askBtn = el('button', 'text-[var(--primary)] cursor-pointer hover:underline', 'पूछें');
+          askBtn.type = 'button';
+          askBtn.addEventListener('click', () => {
+            activateTab('tab-chat');
+            executeTurn(m.question);
+          });
+          const delBtn = el('button', 'text-[var(--error)] cursor-pointer hover:underline', 'हटाएँ');
+          delBtn.type = 'button';
+          delBtn.addEventListener('click', async () => {
+            memories = memories.filter((item) => item.id !== m.id);
+            await persistAll();
+          });
+          actions.append(askBtn, delBtn);
+          top.append(badge, actions);
+
+          card.appendChild(top);
+          card.appendChild(el('h4', 'text-sm font-semibold text-[var(--foreground)]', m.question));
+
+          if (m.image) {
+            const img = el('img', 'w-20 h-20 object-cover rounded-lg border border-[var(--border)]');
+            img.src = m.image;
+            img.alt = m.question;
+            card.appendChild(img);
+          }
+
+          card.appendChild(el('p', 'text-xs leading-relaxed text-[var(--muted-foreground)] whitespace-pre-wrap', m.answer));
+          if (m.code) {
+            const pre = el('pre', 'p-2.5 rounded-lg code-surface text-xs font-mono overflow-x-auto text-[var(--foreground)]');
+            pre.appendChild(el('code', '', m.code));
+            card.appendChild(pre);
+          }
+
+          const footer = el('div', 'flex flex-wrap items-center justify-between gap-2 pt-1 text-xs text-[var(--muted-foreground)]');
+          footer.appendChild(el('span', '', `स्रोत: ${m.source}`));
+          if (m.tags?.length) footer.appendChild(el('span', 'truncate max-w-[260px]', '#' + m.tags.slice(0, 4).join(' #')));
+          card.appendChild(footer);
+          els.memoryList.appendChild(card);
+        });
+      }
+
+      function renderCuriosityList() {
+        els.curiosityList.replaceChildren();
+        if (!curiousQueue.length) {
+          els.curiosityList.appendChild(el('p', 'text-xs text-[var(--muted-foreground)]', 'अभी कोई अनजान सवाल लंबित नहीं है। चैट में कोई नया प्रश्न पूछें जो मुझे न आता हो!'));
+          return;
+        }
+        curiousQueue.forEach((c) => {
+          const row = el('div', 'flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--border)] bg-[var(--card)] px-3 py-2');
+          row.appendChild(el('span', 'text-xs font-medium text-[var(--foreground)]', c.question));
+          const btnWrap = el('div', 'flex gap-1.5');
+          const teachBtn = el('button', 'text-xs px-2.5 py-1 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] font-medium cursor-pointer', 'उत्तर सिखाएँ');
+          teachBtn.type = 'button';
+          teachBtn.addEventListener('click', () => {
+            els.teachQuestion.value = c.question;
+            els.teachAnswer.focus();
+            setTeachType('fact');
+          });
+          const skipBtn = el('button', 'text-xs px-2 py-1 rounded-md border border-[var(--border)] cursor-pointer text-[var(--muted-foreground)]', '✕');
+          skipBtn.type = 'button';
+          skipBtn.setAttribute('aria-label', 'सवाल हटाएँ');
+          skipBtn.addEventListener('click', async () => {
+            curiousQueue = curiousQueue.filter((item) => item.id !== c.id);
+            await persistAll();
+          });
+          btnWrap.append(teachBtn, skipBtn);
+          row.appendChild(btnWrap);
+          els.curiosityList.appendChild(row);
+        });
+      }
+
+      // ============================================================
+      // 12. TABS, SETTINGS DIALOG & EVENT BINDINGS
+      // ============================================================
+      const tabIds = ['tab-chat', 'tab-teach', 'tab-memory', 'tab-algo'];
+      function activateTab(targetId) {
+        tabIds.forEach((id) => {
+          const btn = $(id);
+          const panel = $(btn.getAttribute('aria-controls'));
+          const selected = id === targetId;
+          btn.setAttribute('aria-selected', String(selected));
+          btn.tabIndex = selected ? 0 : -1;
+          panel.hidden = !selected;
+        });
+      }
+
+      tabIds.forEach((id, i) => {
+        const btn = $(id);
+        btn.addEventListener('click', () => activateTab(id));
+        btn.addEventListener('keydown', (e) => {
+          if (e.key === 'ArrowRight') { e.preventDefault(); const n = tabIds[(i + 1) % tabIds.length]; activateTab(n); $(n).focus(); }
+          if (e.key === 'ArrowLeft') { e.preventDefault(); const p = tabIds[(i - 1 + tabIds.length) % tabIds.length]; activateTab(p); $(p).focus(); }
+        });
+      });
+
+      function setTeachType(type) {
+        els.teachTypeInput.value = type;
+        document.querySelectorAll('.teach-type-btn').forEach((b) => {
+          const on = b.dataset.teachType === type;
+          b.setAttribute('aria-checked', String(on));
+          b.className = `teach-type-btn py-2 px-2.5 rounded-xl border text-xs cursor-pointer ${
+            on
+              ? 'teach-active border-[var(--border)]'
+              : 'border-[var(--border)] bg-[var(--background)] font-medium text-[var(--muted-foreground)]'
+          }`;
+        });
+        els.teachCodeBlock.hidden = type !== 'code';
+        els.teachVisualBlock.hidden = type !== 'visual';
+      }
+
+      document.querySelectorAll('.teach-type-btn').forEach((b) => {
+        b.addEventListener('click', () => setTeachType(b.dataset.teachType));
+      });
+
+      // Light-dismiss fallback for browsers without closedby (Safari)
+      if (!('closedBy' in HTMLDialogElement.prototype)) {
+        els.settingsDialog.addEventListener('click', (event) => {
+          if (event.target !== els.settingsDialog) return;
+          const rect = els.settingsDialog.getBoundingClientRect();
+          const inside = rect.top <= event.clientY && event.clientY <= rect.top + rect.height &&
+                         rect.left <= event.clientX && event.clientX <= rect.left + rect.width;
+          if (!inside) els.settingsDialog.close();
+        });
+      }
+
+      function loadSettingsIntoForm() {
+        els.cfgMode.value = settings.mode;
+        els.cfgEnableLocal.checked = Boolean(settings.enableLocalLLM);
+        els.cfgLocalUrl.value = settings.localUrl;
+        els.cfgLocalModel.value = settings.localModel;
+        els.cfgGeminiKey.value = settings.geminiKey;
+        els.cfgGeminiModel.value = settings.geminiModel;
+        els.cfgAutoCache.checked = settings.autoCache;
+        els.cfgSttEngine.value = settings.sttEngine || 'vosk';
+        els.cfgChimes.checked = settings.chimes !== false;
+        els.cfgPreferOffline.checked = settings.preferOfflineStt !== false;
+        els.cfgLang.value = settings.lang;
+        els.cfgGapMs.value = String(settings.gapMs);
+        els.cfgGapVal.textContent = `${settings.gapMs}ms`;
+        els.cfgRate.value = String(settings.rate);
+        els.cfgRateVal.textContent = `${settings.rate}×`;
+        els.cfgMaleGlasses.checked = settings.maleGlasses;
+        if (isNativeAndroid()) {
+          try {
+            const st = JSON.parse(window.AndroidAI.getVoskStatus() || '{}');
+            els.audioStatusText.textContent = st.message || 'Android नेटिव ऑडियो तैयार ✓';
+          } catch { /* ignore */ }
+        }
+      }
+
+      els.btnOpenSettings.addEventListener('click', () => {
+        loadSettingsIntoForm();
+        els.settingsDialog.showModal();
+      });
+
+      els.btnTestAudio.addEventListener('click', async () => {
+        const prevChimes = settings.chimes;
+        const prevVoice = settings.voiceOut;
+        const prevRate = settings.rate;
+        const prevLang = settings.lang;
+        settings.chimes = els.cfgChimes.checked;
+        settings.voiceOut = true;
+        settings.rate = Number(els.cfgRate.value) || 1.0;
+        settings.lang = els.cfgLang.value;
+        playChime('learn');
+        const sample = `नमस्ते! मैं ${g('आन्या', 'आर्यन')} हूँ। ऑडियो और लाइव लिप-सिंक ठीक से काम कर ${g('रही है', 'रहा है')}।`;
+        if (isNativeAndroid()) {
+          try {
+            const voices = JSON.parse(window.AndroidAI.getAvailableVoices() || '[]');
+            els.audioStatusText.textContent = `Android ऑडियो टेस्ट चल रहा है… (उपलब्ध आवाज़ें: ${voices.length})`;
+          } catch {
+            els.audioStatusText.textContent = 'Android ऑडियो टेस्ट चल रहा है…';
+          }
+        } else {
+          const cnt = ('speechSynthesis' in window) ? (window.speechSynthesis.getVoices() || []).length : 0;
+          els.audioStatusText.textContent = cnt > 0
+            ? `ब्राउज़र ऑडियो टेस्ट चल रहा है… (${cnt} आवाज़ें मिलीं)`
+            : 'चेतावनी: इस प्रीव्यू/ब्राउज़र में आवाज़ नहीं मिली — कृपया Android ऐप (JigyasaAI-v1.0.apk) में खोलें।';
+        }
+        const tk = ++turnToken;
+        await speakWithLipSync(sample, tk, 'neutral');
+        if (tk === turnToken) setFSMState('IDLE');
+        settings.chimes = prevChimes;
+        settings.voiceOut = prevVoice;
+        settings.rate = prevRate;
+        settings.lang = prevLang;
+      });
+
+      els.cfgGapMs.addEventListener('input', () => {
+        els.cfgGapVal.textContent = `${els.cfgGapMs.value}ms`;
+      });
+      els.cfgRate.addEventListener('input', () => {
+        els.cfgRateVal.textContent = `${els.cfgRate.value}×`;
+      });
+
+      els.btnSaveSettings.addEventListener('click', async () => {
+        settings.mode = els.cfgMode.value;
+        settings.enableLocalLLM = els.cfgEnableLocal.checked;
+        settings.localUrl = els.cfgLocalUrl.value.trim() || DEFAULT_SETTINGS.localUrl;
+        settings.localModel = els.cfgLocalModel.value.trim() || DEFAULT_SETTINGS.localModel;
+        settings.geminiKey = els.cfgGeminiKey.value.trim();
+        settings.geminiModel = els.cfgGeminiModel.value.trim() || DEFAULT_SETTINGS.geminiModel;
+        settings.autoCache = els.cfgAutoCache.checked;
+        settings.sttEngine = els.cfgSttEngine.value;
+        settings.chimes = els.cfgChimes.checked;
+        settings.preferOfflineStt = els.cfgPreferOffline.checked;
+        settings.lang = els.cfgLang.value;
+        settings.gapMs = Number(els.cfgGapMs.value) || 600;
+        settings.rate = Number(els.cfgRate.value) || 1.0;
+        settings.maleGlasses = els.cfgMaleGlasses.checked;
+        els.gapReadout.textContent = `गैप: ${settings.gapMs}ms`;
+        applyCharacterAppearance();
+        await persistAll();
+        els.settingsDialog.close();
+      });
+
+      els.btnTestLocal.addEventListener('click', async () => {
+        els.localTestStatus.textContent = 'टेस्ट चल रहा है…';
+        const prevUrl = settings.localUrl;
+        const prevModel = settings.localModel;
+        settings.localUrl = els.cfgLocalUrl.value.trim();
+        settings.localModel = els.cfgLocalModel.value.trim();
+        try {
+          const reply = await callLocalLLM('सिर्फ़ “कनेक्ट हो गया” लिखें।');
+          els.localTestStatus.textContent = `सफल! लोकल LLM उत्तर: “${reply.slice(0, 60)}”`;
+        } catch (e) {
+          els.localTestStatus.textContent = `कनेक्ट नहीं हुआ (${e.message}) — Ollama चल रहा हो और OLLAMA_ORIGINS=* सेट हो।`;
+        } finally {
+          settings.localUrl = prevUrl;
+          settings.localModel = prevModel;
+        }
+      });
+
+      els.btnTestGemini.addEventListener('click', async () => {
+        els.geminiTestStatus.textContent = 'Gemini API टेस्ट हो रहा है…';
+        const prevKey = settings.geminiKey;
+        const prevModel = settings.geminiModel;
+        settings.geminiKey = els.cfgGeminiKey.value.trim();
+        settings.geminiModel = els.cfgGeminiModel.value.trim() || 'gemini-2.5-flash';
+        try {
+          const reply = await callGeminiAPI('सिर्फ़ “Gemini कनेक्ट हो गया” लिखें।');
+          els.geminiTestStatus.textContent = `सफल! उत्तर: “${reply.slice(0, 60)}”`;
+        } catch (e) {
+          els.geminiTestStatus.textContent = `त्रुटि: ${e.message}`;
+        } finally {
+          settings.geminiKey = prevKey;
+          settings.geminiModel = prevModel;
+        }
+      });
+
+      els.btnResetDefaults.addEventListener('click', async () => {
+        if (!confirm('क्या आप याददाश्त को स्टार्टर PhD ज्ञानकोश पर रीसेट करना चाहते हैं?')) return;
+        memories = structuredClone(STARTER_MEMORIES);
+        curiousQueue = [];
+        await persistAll();
+        els.settingsDialog.close();
+      });
+
+      // Character switch
+      els.btnCharFemale.addEventListener('click', async () => {
+        settings.character = 'female';
+        applyCharacterAppearance();
+        playChime('speak');
+        await persistAll();
+      });
+      els.btnCharMale.addEventListener('click', async () => {
+        settings.character = 'male';
+        applyCharacterAppearance();
+        playChime('speak');
+        await persistAll();
+      });
+
+      // Pause/Play motion (WCAG 2.2.2)
+      els.btnToggleMotion.addEventListener('click', () => {
+        motionPaused = !motionPaused;
+        els.appRoot.classList.toggle('motion-paused', motionPaused);
+        els.btnToggleMotion.textContent = motionPaused ? 'चलाएँ' : 'रोकें';
+        if (motionPaused) {
+          els.leftLid.setAttribute('height', '0');
+          els.rightLid.setAttribute('height', '0');
+          pupilOffset = { x: 0, y: 0 };
+          els.leftPupil.setAttribute('transform', 'translate(0, 0)');
+          els.rightPupil.setAttribute('transform', 'translate(0, 0)');
+        }
+        applyHeadTransform();
+      });
+
+      // Turn-Taking Controls
+      els.btnListen.addEventListener('click', () => {
+        startVoiceListening((spoken, tk) => executeTurn(spoken, tk));
+      });
+      els.btnStopTurn.addEventListener('click', () => {
+        cancelCurrentTurn();
+        playChime('stop');
+        els.liveCaption.textContent = 'रोक दिया गया। अगली बारी के लिए तैयार हूँ।';
+      });
+      els.chkAutoTurn.addEventListener('change', async () => {
+        settings.autoTurn = els.chkAutoTurn.checked;
+        await idb.set(SETTINGS_KEY, settings);
+      });
+      els.chkVoiceOut.addEventListener('change', async () => {
+        settings.voiceOut = els.chkVoiceOut.checked;
+        await idb.set(SETTINGS_KEY, settings);
+      });
+
+      // Chat Form & Quick Chips
+      els.chatForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const text = els.chatInput.value.trim();
+        if (!text || fsmState === 'WORKING' || fsmState === 'LISTENING') return;
+        els.chatInput.value = '';
+        executeTurn(text);
+      });
+      els.chatInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !e.shiftKey) {
+          e.preventDefault();
+          els.chatForm.requestSubmit();
+        }
+      });
+      document.querySelectorAll('.quick-chip').forEach((chip) => {
+        chip.addEventListener('click', () => {
+          if (fsmState === 'WORKING' || fsmState === 'LISTENING') return;
+          executeTurn(chip.dataset.prompt);
+        });
+      });
+
+      // Teach Studio Form
+      els.teachImageFile.addEventListener('change', () => {
+        const file = els.teachImageFile.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          teachingImageDataUrl = String(reader.result || '');
+          els.teachImagePreview.src = teachingImageDataUrl;
+          els.teachImagePreviewWrap.hidden = false;
+          els.teachImageInfo.textContent = `${file.name} (${Math.round(file.size / 1024)} KB) — स्थानीय रूप से लोड हुई।`;
+        };
+        reader.readAsDataURL(file);
+      });
+
+      els.btnAnalyzeImageGemini.addEventListener('click', async () => {
+        if (!teachingImageDataUrl) return;
+        if (!settings.geminiKey) {
+          els.teachImageInfo.textContent = 'ऑनलाइन इमेज विश्लेषण के लिए पहले सेटिंग्स में Gemini API Key डालें, या नीचे हाथ से समझाएँ।';
+          return;
+        }
+        els.teachImageInfo.textContent = 'Gemini Vision से समझ रहा हूँ…';
+        try {
+          const desc = await callGeminiAPI('इस छवि/डायग्राम को साफ़, संक्षिप्त हिंदी में समझाएँ ताकि इसे ऑफ़लाइन याददाश्त में सेव किया जा सके।', teachingImageDataUrl);
+          els.teachAnswer.value = desc;
+          els.teachImageInfo.textContent = 'व्याख्या मिल गई! अब “याददाश्त में सिखाएँ” दबाकर ऑफ़लाइन सेव करें।';
+        } catch (e) {
+          els.teachImageInfo.textContent = `त्रुटि: ${e.message}`;
+        }
+      });
+
+      els.btnVoiceTeach.addEventListener('click', () => {
+        startVoiceListening((spoken) => {
+          setFSMState('IDLE');
+          if (!els.teachQuestion.value.trim()) els.teachQuestion.value = spoken;
+          else els.teachAnswer.value = (els.teachAnswer.value + ' ' + spoken).trim();
+          els.liveCaption.textContent = 'वॉइस से टेक्स्ट भर दिया गया — जाँचकर “याददाश्त में सिखाएँ” दबाएँ।';
+        });
+      });
+
+      els.teachForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const type = els.teachTypeInput.value;
+        const finalType = els.teachPriority.checked && type === 'fact' ? 'correction' : type;
+        const q = els.teachQuestion.value.trim();
+        const a = els.teachAnswer.value.trim();
+        if (!q || !a) return;
+        await addOrUpdateMemory({
+          type: finalType,
+          question: q,
+          answer: a,
+          tags: [...tokenize(els.teachTags.value), ...tokenize(q).slice(0, 4)],
+          code: type === 'code' ? els.teachCodeSnippet.value : '',
+          codeLang: type === 'code' ? els.teachCodeLang.value : '',
+          image: type === 'visual' ? teachingImageDataUrl : '',
+          priority: els.teachPriority.checked ? 2 : 1,
+          confidence: 1.0,
+          source: 'टीच स्टूडियो (सिखाया गया)'
+        });
+        removeFromCurious(q);
+        els.teachForm.reset();
+        teachingImageDataUrl = '';
+        els.teachImagePreviewWrap.hidden = true;
+        setTeachType('fact');
+
+        const tk = ++turnToken;
+        setFSMState('LEARNING');
+        setEmotion('learning');
+        playChime('learn');
+        els.liveCaption.textContent = `बहुत बढ़िया! मैंने “${q}” को ऑफ़लाइन याददाश्त में सेव कर लिया है।`;
+        await sleepTurn(900, tk);
+        if (tk === turnToken) {
+          setEmotion('neutral');
+          setFSMState('IDLE');
+        }
+      });
+
+      // Memory Search / Filter / Export / Import / Batch Distill
+      els.memorySearch.addEventListener('input', renderMemoryList);
+      els.memoryFilter.addEventListener('change', renderMemoryList);
+
+      async function importKnowledgeJsonString(text) {
+        try {
+          const parsed = JSON.parse(text);
+          const arr = Array.isArray(parsed) ? parsed : (parsed.memories || []);
+          let added = 0;
+          for (const item of arr) {
+            if (item && item.question && item.answer) {
+              await addOrUpdateMemory(item);
+              added++;
+            }
+          }
+          playChime('learn');
+          els.distillStatus.textContent = `${added} स्मृतियाँ सफलतापूर्वक ऑफ़लाइन इम्पोर्ट हुईं!`;
+        } catch (e) {
+          els.distillStatus.textContent = `इम्पोर्ट त्रुटि: ${e.message}`;
+        }
+      }
+
+      els.btnExportMemory.addEventListener('click', () => {
+        const payload = { version: 1, exportedAt: new Date().toISOString(), memories, curiousQueue };
+        const jsonStr = JSON.stringify(payload, null, 2);
+        const fname = `jigyasa-knowledge-pack-${new Date().toISOString().slice(0, 10)}.json`;
+        if (isNativeAndroid()) {
+          try {
+            window.AndroidAI.exportJsonDialog(jsonStr, fname);
+            return;
+          } catch { /* fallback */ }
+        }
+        const blob = new Blob([jsonStr], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = fname;
+        a.click();
+        URL.revokeObjectURL(url);
+      });
+
+      els.inputImportMemory.parentElement?.addEventListener('click', (e) => {
+        if (isNativeAndroid()) {
+          e.preventDefault();
+          try { window.AndroidAI.importJsonDialog(); } catch { /* ignore */ }
+        }
+      });
+
+      els.inputImportMemory.addEventListener('change', async () => {
+        const file = els.inputImportMemory.files?.[0];
+        if (!file) return;
+        const text = await file.text();
+        await importKnowledgeJsonString(text);
+        els.inputImportMemory.value = '';
+      });
+
+      els.btnRunDistill.addEventListener('click', async () => {
+        const topics = els.distillTopicsInput.value.split(',').map((t) => t.trim()).filter(Boolean);
+        if (!topics.length) {
+          els.distillStatus.textContent = 'कृपया कम से कम एक विषय लिखें (जैसे: CRISPR, Blockchain)।';
+          return;
+        }
+        const useGemini = Boolean(settings.geminiKey);
+        const useLocal = settings.mode === 'local';
+        if (!useGemini && !useLocal) {
+          els.distillStatus.textContent = 'ऑनलाइन डिस्टिलेशन के लिए पहले सेटिंग्स में Gemini API Key या Local LLM सेट करें।';
+          return;
+        }
+
+        els.btnRunDistill.disabled = true;
+        let saved = 0;
+        for (const topic of topics) {
+          els.distillStatus.textContent = `सीख ${g('रही हूँ', 'रहा हूँ')} (${saved + 1}/${topics.length}): ${topic}…`;
+          try {
+            const prompt = `“${topic}” विषय को एक PhD प्रोफ़ेसर की तरह आसान हिंदी में 4–6 वाक्यों में समझाएँ — मुख्य सिद्धांत, एक वास्तविक उदाहरण और सीमाएँ शामिल करें।`;
+            const ans = useLocal ? await callLocalLLM(prompt) : await callGeminiAPI(prompt);
+            await addOrUpdateMemory({
+              type: 'distilled',
+              question: `${topic} क्या है? समझाएँ`,
+              answer: ans,
+              tags: [...tokenize(topic), 'distilled'],
+              priority: 1,
+              confidence: 0.93,
+              source: useLocal ? 'लोकल LLM डिस्टिलेशन' : 'Gemini → ऑफ़लाइन डिस्टिलेशन'
+            });
+            saved++;
+          } catch (e) {
+            els.distillStatus.textContent = `“${topic}” पर त्रुटि: ${e.message}`;
+            break;
+          }
+        }
+        if (saved > 0) {
+          playChime('learn');
+          els.distillStatus.textContent = `${saved} नए विषय स्थायी ऑफ़लाइन याददाश्त में सेव हो गए! अब इंटरनेट के बिना भी पूछ सकते हैं।`;
+          els.distillTopicsInput.value = '';
+        }
+        els.btnRunDistill.disabled = false;
+      });
+
+      // Live Theme Adaptation Hook
+      window.addEventListener('themechange', () => {
+        applyCharacterAppearance();
+        setFSMState(fsmState);
+      });
+
+      // ============================================================
+      // 13. BOOTSTRAP
+      // ============================================================
+      async function init() {
+        let nativeBackup = null;
+        if (isNativeAndroid()) {
+          try {
+            const raw = window.AndroidAI.loadMemoryFile();
+            if (raw) nativeBackup = JSON.parse(raw);
+          } catch { /* ignore */ }
+        }
+
+        const savedSettings = await idb.get(SETTINGS_KEY);
+        if (savedSettings) settings = { ...DEFAULT_SETTINGS, ...savedSettings };
+        else if (nativeBackup?.settings) settings = { ...DEFAULT_SETTINGS, ...nativeBackup.settings };
+
+        const savedMemories = await idb.get(MEMORY_KEY);
+        if (Array.isArray(savedMemories) && savedMemories.length) {
+          memories = savedMemories;
+        } else if (Array.isArray(nativeBackup?.memories) && nativeBackup.memories.length) {
+          memories = nativeBackup.memories;
+        } else {
+          memories = structuredClone(STARTER_MEMORIES);
+        }
+
+        const savedCurious = await idb.get(CURIOUS_KEY);
+        if (Array.isArray(savedCurious)) curiousQueue = savedCurious;
+        else if (Array.isArray(nativeBackup?.curiousQueue)) curiousQueue = nativeBackup.curiousQueue;
+
+        els.chkAutoTurn.checked = settings.autoTurn;
+        els.chkVoiceOut.checked = settings.voiceOut;
+        els.gapReadout.textContent = `गैप: ${settings.gapMs}ms`;
+
+        applyCharacterAppearance();
+        setEmotion('neutral');
+        setViseme('REST');
+        setFSMState('IDLE');
+        updateStatsAndBadge();
+        renderMemoryList();
+        renderCuriosityList();
+        scheduleBlink();
+
+        addChatMessage('ai', buildWelcomeText(), isNativeAndroid() ? 'Android नेटिव ऐप ✓' : 'सिस्टम परिचय');
+
+        if (isNativeAndroid()) {
+          try {
+            const st = JSON.parse(window.AndroidAI.getVoskStatus() || '{}');
+            if (st.message) window.NativeBridgeCallbacks.onVoskStatus(st);
+          } catch { /* ignore */ }
+        }
+
+        // Preload speech voices silently
+        if ('speechSynthesis' in window) {
+          window.speechSynthesis.getVoices();
+          window.speechSynthesis.onvoiceschanged = () => window.speechSynthesis.getVoices();
+        }
+      }
+
+      init();
+    })();
+  </script>
+</body>
+</html>
