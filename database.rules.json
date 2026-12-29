@@ -232,6 +232,47 @@
           ".validate": false
         }
       }
+    },
+
+    "superserve_bookings": {
+      ".read": "auth != null && auth.token.email === 'ia8859323@gmail.com'",
+      ".write": "auth != null && auth.token.email === 'ia8859323@gmail.com'",
+      "$bookingId": {
+        ".validate": "newData.hasChildren(['refId', 'name', 'phone', 'service', 'address', 'amount', 'staff', 'status', 'createdAt'])",
+        "refId": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 40"
+        },
+        "name": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 100"
+        },
+        "phone": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 20"
+        },
+        "service": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 80"
+        },
+        "address": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 250"
+        },
+        "amount": {
+          ".validate": "newData.isNumber() && newData.val() >= 0"
+        },
+        "staff": {
+          ".validate": "newData.isString() && newData.val().length <= 80"
+        },
+        "status": {
+          ".validate": "newData.isString() && (newData.val() === 'Pending' || newData.val() === 'Assigned' || newData.val() === 'Completed')"
+        },
+        "timeLabel": {
+          ".validate": "newData.isString() && newData.val().length <= 40"
+        },
+        "createdAt": {
+          ".validate": "newData.isNumber() && newData.val() <= now"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
     }
   }
 }
