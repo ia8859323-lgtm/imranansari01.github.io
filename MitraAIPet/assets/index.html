@@ -1,0 +1,3010 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>मित्र — ऑफ़लाइन हिंदी AI पेट</title>
+  <style id="offline-theme">
+    :root {
+      --background: #0b1120;
+      --content: #111827;
+      --card: #172033;
+      --border: #2a3752;
+      --foreground: #f1f5f9;
+      --muted-foreground: #94a3b8;
+      --primary: #06b6d4;
+      --primary-foreground: #082f49;
+      --accent: #f59e0b;
+      --success: #22c55e;
+      --warning: #f59e0b;
+      --error: #ef4444;
+    }
+    @media (prefers-color-scheme: light) {
+      :root {
+        --background: #f1f5f9;
+        --content: #e2e8f0;
+        --card: #ffffff;
+        --border: #cbd5e1;
+        --foreground: #0f172a;
+        --muted-foreground: #475569;
+        --primary: #0891b2;
+        --primary-foreground: #ffffff;
+        --accent: #d97706;
+        --success: #16a34a;
+        --warning: #d97706;
+        --error: #dc2626;
+      }
+    }
+    html, body {
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans Devanagari", sans-serif;
+      background: var(--background);
+      color: var(--foreground);
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+    h1, h2, h3, p { margin: 0; }
+    button, input, select, textarea { font: inherit; color: inherit; }
+    .hidden { display: none !important; }
+    .block { display: block; }
+    .flex { display: flex; }
+    .grid { display: grid; }
+    .flex-col { flex-direction: column; }
+    .flex-wrap { flex-wrap: wrap; }
+    .flex-1 { flex: 1 1 0%; }
+    .shrink-0 { flex-shrink: 0; }
+    .items-center { align-items: center; }
+    .items-start { align-items: flex-start; }
+    .justify-center { justify-content: center; }
+    .justify-between { justify-content: space-between; }
+    .justify-start { justify-content: flex-start; }
+    .justify-end { justify-content: flex-end; }
+    .grid-cols-1 { grid-template-columns: repeat(1, minmax(0, 1fr)); }
+    .grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .gap-1\.5 { gap: 0.375rem; }
+    .gap-2 { gap: 0.5rem; }
+    .gap-2\.5 { gap: 0.625rem; }
+    .gap-3 { gap: 0.75rem; }
+    .space-y-0\.5 > * + * { margin-top: 0.125rem; }
+    .space-y-1 > * + * { margin-top: 0.25rem; }
+    .space-y-1\.5 > * + * { margin-top: 0.375rem; }
+    .space-y-2 > * + * { margin-top: 0.5rem; }
+    .space-y-2\.5 > * + * { margin-top: 0.625rem; }
+    .space-y-3 > * + * { margin-top: 0.75rem; }
+    .mx-auto { margin-left: auto; margin-right: auto; }
+    .mt-0\.5 { margin-top: 0.125rem; }
+    .mt-1\.5 { margin-top: 0.375rem; }
+    .mt-2 { margin-top: 0.5rem; }
+    .mb-1 { margin-bottom: 0.25rem; }
+    .mb-1\.5 { margin-bottom: 0.375rem; }
+    .p-2 { padding: 0.5rem; }
+    .p-2\.5 { padding: 0.625rem; }
+    .p-3 { padding: 0.75rem; }
+    .p-4 { padding: 1rem; }
+    .px-1\.5 { padding-left: 0.375rem; padding-right: 0.375rem; }
+    .px-2 { padding-left: 0.5rem; padding-right: 0.5rem; }
+    .px-2\.5 { padding-left: 0.625rem; padding-right: 0.625rem; }
+    .px-3 { padding-left: 0.75rem; padding-right: 0.75rem; }
+    .px-3\.5 { padding-left: 0.875rem; padding-right: 0.875rem; }
+    .px-4 { padding-left: 1rem; padding-right: 1rem; }
+    .py-0\.5 { padding-top: 0.125rem; padding-bottom: 0.125rem; }
+    .py-1 { padding-top: 0.25rem; padding-bottom: 0.25rem; }
+    .py-1\.5 { padding-top: 0.375rem; padding-bottom: 0.375rem; }
+    .py-2 { padding-top: 0.5rem; padding-bottom: 0.5rem; }
+    .py-2\.5 { padding-top: 0.625rem; padding-bottom: 0.625rem; }
+    .py-3 { padding-top: 0.75rem; padding-bottom: 0.75rem; }
+    .pb-1 { padding-bottom: 0.25rem; }
+    .pb-2 { padding-bottom: 0.5rem; }
+    .pt-1 { padding-top: 0.25rem; }
+    .pt-2 { padding-top: 0.5rem; }
+    .w-full { width: 100%; }
+    .w-9 { width: 2.25rem; }
+    .w-10 { width: 2.5rem; }
+    .h-2 { height: 0.5rem; }
+    .h-9 { height: 2.25rem; }
+    .h-10 { height: 2.5rem; }
+    .h-auto { height: auto; }
+    .h-full { height: 100%; }
+    .min-w-0 { min-width: 0; }
+    .min-h-\[26px\] { min-height: 26px; }
+    .max-w-6xl { max-width: 72rem; }
+    .max-w-\[260px\] { max-width: 240px; }
+    .max-w-\[85\%\] { max-width: 85%; }
+    .max-w-\[88\%\] { max-width: 88%; }
+    .max-w-\[92\%\] { max-width: 92%; }
+    .relative { position: relative; }
+    .overflow-hidden { overflow: hidden; }
+    .overflow-x-auto { overflow-x: auto; }
+    .overflow-y-auto { overflow-y: auto; }
+    .rounded-lg { border-radius: 0.5rem; }
+    .rounded-xl { border-radius: 0.75rem; }
+    .rounded-2xl { border-radius: 1rem; }
+    .rounded-full { border-radius: 9999px; }
+    .rounded-br-md { border-bottom-right-radius: 0.375rem; }
+    .rounded-bl-md { border-bottom-left-radius: 0.375rem; }
+    .border { border: 1px solid var(--border); }
+    .border-2 { border: 2px solid var(--border); }
+    .border-t { border-top: 1px solid var(--border); }
+    .border-b { border-bottom: 1px solid var(--border); }
+    .text-xs { font-size: 0.75rem; line-height: 1.05rem; }
+    .text-sm { font-size: 0.875rem; line-height: 1.25rem; }
+    .text-base { font-size: 1rem; line-height: 1.4rem; }
+    .text-lg { font-size: 1.125rem; line-height: 1.55rem; }
+    .font-medium { font-weight: 500; }
+    .font-semibold { font-weight: 600; }
+    .font-bold { font-weight: 700; }
+    .font-mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .leading-tight { line-height: 1.25; }
+    .text-center { text-align: center; }
+    .truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .whitespace-nowrap { white-space: nowrap; }
+    .whitespace-pre-wrap { white-space: pre-wrap; }
+    .break-words { overflow-wrap: break-word; }
+    .cursor-pointer { cursor: pointer; }
+    .transition { transition: all 0.18s ease; }
+    .transition-all { transition: all 0.3s ease; }
+    .duration-300 { transition-duration: 0.3s; }
+    .accent-\[var\(--primary\)\] { accent-color: var(--primary); }
+    .bg-\[var\(--background\)\] { background-color: var(--background); }
+    .bg-\[var\(--card\)\] { background-color: var(--card); }
+    .bg-\[var\(--content\)\] { background-color: var(--content); }
+    .bg-\[var\(--primary\)\] { background-color: var(--primary); }
+    .text-\[var\(--foreground\)\] { color: var(--foreground); }
+    .text-\[var\(--muted-foreground\)\] { color: var(--muted-foreground); }
+    .text-\[var\(--primary-foreground\)\] { color: var(--primary-foreground); }
+    .text-\[var\(--error\)\] { color: var(--error); }
+    .border-\[var\(--border\)\] { border-color: var(--border); }
+    .border-\[var\(--primary\)\] { border-color: var(--primary); }
+    .hover\:border-\[var\(--primary\)\]:hover { border-color: var(--primary); }
+    .hover\:border-\[var\(--error\)\]:hover { border-color: var(--error); }
+    .hover\:bg-\[var\(--background\)\]:hover { background-color: var(--background); }
+    .hover\:bg-\[var\(--content\)\]:hover { background-color: var(--content); }
+    .hover\:text-\[var\(--foreground\)\]:hover { color: var(--foreground); }
+    .hover\:opacity-90:hover { opacity: 0.9; }
+    .placeholder\:text-\[var\(--muted-foreground\)\]::placeholder { color: var(--muted-foreground); }
+    @media (min-width: 640px) {
+      .sm\:px-4 { padding-left: 1rem; padding-right: 1rem; }
+      .sm\:px-5 { padding-left: 1.25rem; padding-right: 1.25rem; }
+      .sm\:py-4 { padding-top: 1rem; padding-bottom: 1rem; }
+      .sm\:p-3 { padding: 0.75rem; }
+      .sm\:p-4 { padding: 1rem; }
+      .sm\:text-sm { font-size: 0.875rem; }
+      .sm\:text-lg { font-size: 1.125rem; }
+    }
+    @media (min-width: 768px) {
+      .md\:grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (min-width: 1024px) {
+      .lg\:grid-cols-12 { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+      .lg\:grid-cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+      .lg\:col-span-5 { grid-column: span 5 / span 5; }
+      .lg\:col-span-7 { grid-column: span 7 / span 7; }
+    }
+    body { padding-bottom: env(safe-area-inset-bottom, 8px); }
+    #tab-chat > section:last-child { min-height: 410px !important; max-height: none !important; }
+    #chatLog { max-height: 360px; }
+    @media (min-width: 1024px) {
+      #tab-chat > section:last-child { min-height: 520px !important; max-height: 78vh !important; }
+      #chatLog { max-height: none; }
+    }
+  </style>
+  <style>
+    :root {
+      --spring-easing: linear(0, 0.016 0.5%, 0.06 1%, 0.226 2%, 1.116 5.4%, 1.375 6.6%, 1.527 7.7%, 1.565 8.2%, 1.585 8.8%, 1.581 9.3%, 1.559 9.8%, 1.458 10.9%, 0.937 14.3%, 0.784 15.5%, 0.693 16.6%, 0.67 17.1%, 0.657 17.7%, 0.671 18.7%, 0.729 19.8%, 1.042 23.3%, 1.13 24.5%, 1.182 25.6%, 1.201 26.7%, 1.192 27.7%, 1.156 28.8%, 0.977 32.2%, 0.925 33.4%, 0.894 34.5%, 0.882 35.6%, 0.887 36.6%, 0.907 37.7%, 1.045 42.4%, 1.069 44.5%, 1.059 46.3%, 0.979 50.9%, 0.96 53.4%, 0.966 55.3%, 1.013 59.9%, 1.024 62.3%, 0.986 71.2%, 1.008 79.9%, 0.995 88.9%, 1);
+      --bounce-easing: linear(0, 0.214 14.7%, 0.386 23.7%, 0.598 31.9%, 0.999 44.7%, 0.807 52.6%, 0.762 56%, 0.747 59.4%, 0.758 62.4%, 0.793 65.6%, 0.999 77.4%, 0.961 81.2%, 0.949 84.8%, 0.956 88%, 0.993 95.5%, 1);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 0;
+      min-height: 100dvh;
+    }
+
+    /* Smooth compositor-only animations */
+    .pet-body {
+      transform-origin: center bottom;
+      transition: transform 0.35s ease-out;
+    }
+
+    @supports (transition-timing-function: linear(0, 1)) {
+      .pet-body {
+        transition-timing-function: var(--bounce-easing);
+      }
+    }
+
+    @supports not (transition-timing-function: linear(0, 1)) {
+      .pet-body {
+        transition-timing-function: cubic-bezier(0.34, 1.56, 0.64, 1);
+      }
+    }
+
+    .pet-head {
+      transform-origin: 150px 150px;
+      transition: transform 0.35s ease-out;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      body:not(.motion-paused) .pet-float {
+        animation: petFloat 3.6s ease-in-out infinite;
+      }
+      body:not(.motion-paused) .pet-stage[data-emotion="excited"] .pet-body {
+        animation: petHop 0.55s ease-in-out infinite;
+      }
+      body:not(.motion-paused) .pet-stage[data-emotion="laugh"] .pet-body {
+        animation: petLaugh 0.28s ease-in-out infinite;
+      }
+      body:not(.motion-paused) .pet-stage[data-emotion="angry"] .pet-body {
+        animation: petAngryShake 0.24s ease-in-out infinite;
+      }
+      body:not(.motion-paused) .pet-stage[data-emotion="sad"] .pet-head {
+        animation: petSadDroop 2.6s ease-in-out infinite;
+      }
+      body:not(.motion-paused) .pet-stage[data-emotion="sleepy"] .pet-body {
+        animation: petBreatheSlow 4.2s ease-in-out infinite;
+      }
+      body:not(.motion-paused) .pet-stage[data-emotion="listening"] .listen-bar {
+        animation: eqPulse 0.7s ease-in-out infinite alternate;
+      }
+      body:not(.motion-paused) .pet-stage[data-emotion="thinking"] .think-dot {
+        animation: dotBounce 0.9s ease-in-out infinite;
+      }
+      body:not(.motion-paused) .pet-stage[data-emotion="love"] .floating-fx {
+        animation: floatUp 1.8s ease-out infinite;
+      }
+      body:not(.motion-paused) .pet-stage[data-emotion="angry"] .steam-fx {
+        animation: steamRise 1.1s ease-out infinite;
+      }
+      body:not(.motion-paused) .pet-stage[data-emotion="sleepy"] .zzz-fx {
+        animation: floatUp 2.4s ease-in-out infinite;
+      }
+      body:not(.motion-paused) .pet-stage[data-emotion="happy"] .pet-eye-group,
+      body:not(.motion-paused) .pet-stage[data-emotion="neutral"] .pet-eye-group {
+        transform-origin: 150px 140px;
+      }
+      body:not(.motion-paused) .pet-stage.is-blinking .pet-eye-blink {
+        transform: scaleY(0.08);
+      }
+      body:not(.motion-paused) .pet-stage.is-speaking .mouth-talk {
+        animation: mouthTalk 0.24s ease-in-out infinite alternate;
+      }
+      body:not(.motion-paused) .pet-stage.tap-pop .pet-body {
+        animation: tapSquash 0.36s ease-out;
+      }
+      body:not(.motion-paused) .antenna-glow {
+        animation: antennaPulse 2.4s ease-in-out infinite;
+      }
+      body:not(.motion-paused) .msg-enter {
+        animation: msgIn 0.26s ease-out;
+      }
+    }
+
+    .pet-eye-blink {
+      transform-origin: center 138px;
+      transition: transform 0.09s ease-out;
+    }
+
+    .mouth-talk {
+      transform-origin: 150px 176px;
+    }
+
+    .listen-bar:nth-child(2) { animation-delay: 0.12s; }
+    .listen-bar:nth-child(3) { animation-delay: 0.24s; }
+    .listen-bar:nth-child(4) { animation-delay: 0.36s; }
+    .think-dot:nth-child(2) { animation-delay: 0.18s; }
+    .think-dot:nth-child(3) { animation-delay: 0.36s; }
+
+    @keyframes petFloat {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-7px); }
+    }
+    @keyframes petHop {
+      0%, 100% { transform: translateY(0) scaleY(1) scaleX(1); }
+      45% { transform: translateY(-16px) scaleY(1.06) scaleX(0.95); }
+      75% { transform: translateY(2px) scaleY(0.94) scaleX(1.05); }
+    }
+    @keyframes petLaugh {
+      0%, 100% { transform: translateY(0) rotate(-2deg); }
+      50% { transform: translateY(-6px) rotate(2deg); }
+    }
+    @keyframes petAngryShake {
+      0%, 100% { transform: translateX(0) rotate(0); }
+      25% { transform: translateX(-5px) rotate(-1.5deg); }
+      75% { transform: translateX(5px) rotate(1.5deg); }
+    }
+    @keyframes petSadDroop {
+      0%, 100% { transform: translateY(4px) rotate(-2deg); }
+      50% { transform: translateY(8px) rotate(2deg); }
+    }
+    @keyframes petBreatheSlow {
+      0%, 100% { transform: scaleY(1) translateY(0); }
+      50% { transform: scaleY(0.96) translateY(5px); }
+    }
+    @keyframes tapSquash {
+      0% { transform: scale(1, 1); }
+      30% { transform: scale(1.12, 0.88); }
+      65% { transform: scale(0.95, 1.07); }
+      100% { transform: scale(1, 1); }
+    }
+    @keyframes mouthTalk {
+      0% { transform: scaleY(0.35); }
+      100% { transform: scaleY(1.25); }
+    }
+    @keyframes eqPulse {
+      0% { transform: scaleY(0.35); transform-origin: center bottom; }
+      100% { transform: scaleY(1.15); transform-origin: center bottom; }
+    }
+    @keyframes dotBounce {
+      0%, 100% { transform: translateY(0); opacity: 0.45; }
+      50% { transform: translateY(-6px); opacity: 1; }
+    }
+    @keyframes floatUp {
+      0% { transform: translateY(0) scale(0.85); opacity: 0; }
+      25% { opacity: 1; }
+      100% { transform: translateY(-28px) scale(1.15); opacity: 0; }
+    }
+    @keyframes steamRise {
+      0% { transform: translateY(0) scale(0.7); opacity: 0.9; }
+      100% { transform: translateY(-22px) scale(1.3); opacity: 0; }
+    }
+    @keyframes antennaPulse {
+      0%, 100% { opacity: 0.72; }
+      50% { opacity: 1; }
+    }
+    @keyframes msgIn {
+      0% { transform: translateY(8px); opacity: 0; }
+      100% { transform: translateY(0); opacity: 1; }
+    }
+
+    /* Hide scrollbar cleanly on horizontal pill strips */
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* Visor glow per emotion */
+    .pet-stage[data-emotion="angry"] .visor-glow { stroke: #ef4444; }
+    .pet-stage[data-emotion="love"] .visor-glow { stroke: #f43f5e; }
+    .pet-stage[data-emotion="excited"] .visor-glow { stroke: #f59e0b; }
+    .pet-stage[data-emotion="sad"] .visor-glow { stroke: #60a5fa; }
+    .pet-stage[data-emotion="sleepy"] .visor-glow { stroke: #818cf8; }
+    .pet-stage[data-emotion="listening"] .visor-glow { stroke: #22c55e; }
+    .pet-stage[data-emotion="shy"] .visor-glow { stroke: #ec4899; }
+    .pet-stage[data-emotion="laugh"] .visor-glow { stroke: #facc15; }
+    .pet-stage[data-emotion="confused"] .visor-glow { stroke: #a855f7; }
+    .pet-stage[data-emotion="pout"] .visor-glow { stroke: #fb923c; }
+    .pet-stage[data-emotion="surprised"] .visor-glow { stroke: #38bdf8; }
+    .pet-stage[data-emotion="thinking"] .visor-glow { stroke: #c084fc; }
+    .pet-stage[data-emotion="happy"] .visor-glow,
+    .pet-stage[data-emotion="neutral"] .visor-glow { stroke: #22d3ee; }
+
+    .emotion-badge {
+      transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+    }
+
+    .pet-interactive {
+      cursor: pointer;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+    }
+
+    button:focus-visible,
+    input:focus-visible,
+    textarea:focus-visible,
+    select:focus-visible {
+      outline: 2px solid var(--primary);
+      outline-offset: 2px;
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased">
+  <div class="max-w-6xl mx-auto px-3 sm:px-5 py-3 sm:py-4 flex flex-col gap-3">
+
+    <!-- Header -->
+    <header class="bg-[var(--card)] border border-[var(--border)] rounded-2xl px-3 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center text-lg font-bold shrink-0" aria-hidden="true">🤖</div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 id="petTitle" class="text-base sm:text-lg font-bold leading-tight truncate">मित्र AI पेट</h1>
+            <span id="emotionChip" class="emotion-badge text-xs font-medium px-2 py-0.5 rounded-full border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] whitespace-nowrap">😊 खुश</span>
+          </div>
+          <p class="text-xs text-[var(--muted-foreground)] truncate">ऑफ़लाइन हिंदी वॉइस दोस्त • Android APK</p>
+        </div>
+      </div>
+
+      <!-- Controls -->
+      <div class="flex items-center gap-1.5 flex-wrap">
+        <button id="toggleVoiceBtn" type="button" class="text-xs px-2.5 py-1.5 rounded-xl border border-[var(--border)] bg-[var(--content)] hover:bg-[var(--background)] transition cursor-pointer whitespace-nowrap" aria-pressed="true" title="आवाज़ चालू/बंद">
+          🔊 आवाज़: ऑन
+        </button>
+        <button id="toggleSfxBtn" type="button" class="text-xs px-2.5 py-1.5 rounded-xl border border-[var(--border)] bg-[var(--content)] hover:bg-[var(--background)] transition cursor-pointer whitespace-nowrap" aria-pressed="true" title="इमोशन साउंड FX">
+          🎵 साउंड: ऑन
+        </button>
+        <button id="toggleMotionBtn" type="button" class="text-xs px-2.5 py-1.5 rounded-xl border border-[var(--border)] bg-[var(--content)] hover:bg-[var(--background)] transition cursor-pointer whitespace-nowrap" title="एनिमेशन रोकें या चलाएँ">
+          ⏸ रोकें
+        </button>
+      </div>
+    </header>
+
+    <!-- Navigation Tabs -->
+    <nav class="flex gap-1.5 overflow-x-auto no-scrollbar" aria-label="मुख्य सेक्शन">
+      <button type="button" data-tab="chat" class="tab-btn text-xs sm:text-sm font-medium px-3.5 py-2 rounded-xl border border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)] whitespace-nowrap cursor-pointer transition">
+        💬 बातचीत और पेट
+      </button>
+      <button type="button" data-tab="brain" class="tab-btn text-xs sm:text-sm font-medium px-3.5 py-2 rounded-xl border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] whitespace-nowrap cursor-pointer transition">
+        🧠 ब्रेन इंस्पेक्टर (Logic)
+      </button>
+      <button type="button" data-tab="models" class="tab-btn text-xs sm:text-sm font-medium px-3.5 py-2 rounded-xl border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] whitespace-nowrap cursor-pointer transition">
+        📦 100–300 MB LLM प्लान
+      </button>
+      <button type="button" data-tab="settings" class="tab-btn text-xs sm:text-sm font-medium px-3.5 py-2 rounded-xl border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] whitespace-nowrap cursor-pointer transition">
+        ⚙ सिखाएँ व सेटिंग्स
+      </button>
+    </nav>
+
+    <!-- TAB 1: CHAT & PET -->
+    <main id="tab-chat" class="tab-panel grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
+
+      <!-- Left: Pet Stage -->
+      <section class="lg:col-span-5 bg-[var(--card)] border border-[var(--border)] rounded-2xl p-3 sm:p-4 flex flex-col gap-3">
+        <div id="petStage" class="pet-stage relative w-full rounded-2xl bg-[var(--content)] border border-[var(--border)] overflow-hidden flex flex-col items-center justify-center py-2" data-emotion="happy">
+          <!-- Subtle top status line inside stage -->
+          <div class="w-full px-3 flex items-center justify-between text-xs text-[var(--muted-foreground)]">
+            <span id="petStatusText">छूकर देखें • सिर सहलाएँ!</span>
+            <span id="petStreakText" class="font-mono tabular-nums">Lv.1</span>
+          </div>
+
+          <!-- Interactive Pet SVG -->
+          <div id="petTouchTarget" class="pet-interactive w-full max-w-[260px] mx-auto" role="button" tabindex="0" aria-label="मित्र पेट को छूएँ या सहलाएँ">
+            <svg id="petSvg" viewBox="0 0 300 245" class="w-full h-auto block" role="img" aria-label="मित्र AI पेट का एनिमेटेड चेहरा">
+              <defs>
+                <linearGradient id="bodyGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#f8fafc" />
+                  <stop offset="100%" stop-color="#cbd5e1" />
+                </linearGradient>
+                <linearGradient id="visorGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#0f172a" />
+                  <stop offset="100%" stop-color="#1e293b" />
+                </linearGradient>
+                <radialGradient id="cheekGrad" cx="50%" cy="50%" r="50%">
+                  <stop offset="0%" stop-color="#fb7185" stop-opacity="0.75" />
+                  <stop offset="100%" stop-color="#fb7185" stop-opacity="0" />
+                </radialGradient>
+                <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+                  <feGaussianBlur stdDeviation="2.5" result="blur" />
+                  <feMerge>
+                    <feMergeNode in="blur" />
+                    <feMergeNode in="SourceGraphic" />
+                  </feMerge>
+                </filter>
+              </defs>
+
+              <!-- Ground Shadow -->
+              <ellipse cx="150" cy="232" rx="68" ry="8" fill="#000000" opacity="0.16" />
+
+              <!-- Main Pet Group -->
+              <g class="pet-body pet-float">
+                <!-- Cute feet / stubby base -->
+                <rect x="108" y="206" width="28" height="16" rx="8" fill="#64748b" />
+                <rect x="164" y="206" width="28" height="16" rx="8" fill="#64748b" />
+
+                <!-- Little side arms -->
+                <ellipse id="leftArm" cx="58" cy="176" rx="14" ry="22" transform="rotate(20 58 176)" fill="url(#bodyGrad)" stroke="#94a3b8" stroke-width="2" />
+                <ellipse id="rightArm" cx="242" cy="176" rx="14" ry="22" transform="rotate(-20 242 176)" fill="url(#bodyGrad)" stroke="#94a3b8" stroke-width="2" />
+
+                <g class="pet-head">
+                  <!-- Antenna -->
+                  <line x1="150" y1="68" x2="150" y2="36" stroke="#64748b" stroke-width="6" stroke-linecap="round" />
+                  <circle id="antennaBulb" class="antenna-glow" cx="150" cy="30" r="11" fill="#22d3ee" stroke="#0891b2" stroke-width="2.5" filter="url(#glow)" />
+                  <circle cx="146" cy="26" r="3" fill="#ffffff" opacity="0.7" />
+
+                  <!-- Side Ear Pods -->
+                  <rect x="46" y="114" width="18" height="46" rx="9" fill="#334155" stroke="#64748b" stroke-width="2" />
+                  <rect x="236" y="114" width="18" height="46" rx="9" fill="#334155" stroke="#64748b" stroke-width="2" />
+                  <circle id="earGlowL" cx="55" cy="137" r="4" fill="#22d3ee" />
+                  <circle id="earGlowR" cx="245" cy="137" r="4" fill="#22d3ee" />
+
+                  <!-- Rounded Head/Body Chassis -->
+                  <rect x="62" y="68" width="176" height="148" rx="64" fill="url(#bodyGrad)" stroke="#94a3b8" stroke-width="3" />
+                  <!-- Top Glossy Highlight -->
+                  <path d="M104 82 Q150 74 196 82" fill="none" stroke="#ffffff" stroke-width="6" stroke-linecap="round" opacity="0.75" />
+
+                  <!-- Chest Heart Badge -->
+                  <circle cx="150" cy="202" r="7" fill="#334155" />
+                  <circle id="chestLight" cx="150" cy="202" r="3.5" fill="#22d3ee" />
+
+                  <!-- OLED Face Visor -->
+                  <rect x="80" y="92" width="140" height="100" rx="34" fill="url(#visorGrad)" stroke="#334155" stroke-width="3" />
+                  <rect class="visor-glow" x="82" y="94" width="136" height="96" rx="32" fill="none" stroke="#22d3ee" stroke-width="2" opacity="0.65" />
+
+                  <!-- Visor reflection -->
+                  <path d="M98 106 Q130 98 164 103" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" opacity="0.12" />
+
+                  <!-- Cheek Blushes -->
+                  <ellipse id="cheekL" cx="102" cy="158" rx="14" ry="8" fill="url(#cheekGrad)" opacity="0.45" />
+                  <ellipse id="cheekR" cx="198" cy="158" rx="14" ry="8" fill="url(#cheekGrad)" opacity="0.45" />
+
+                  <!-- Dynamic Eye Layer -->
+                  <g id="eyeLayer" class="pet-eye-group"></g>
+
+                  <!-- Dynamic Mouth Layer -->
+                  <g id="mouthLayer"></g>
+
+                  <!-- Dynamic FX inside/around visor (tears, steam, hearts, zzz, eq, ?) -->
+                  <g id="fxLayer"></g>
+                </g>
+              </g>
+            </svg>
+          </div>
+
+          <!-- Tiny tap reaction toast -->
+          <div id="petBubble" class="text-xs font-medium px-3 py-1 rounded-full bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] min-h-[26px] flex items-center justify-center max-w-[92%] text-center">
+            नमस्ते दोस्त! मुझसे हिंदी में बात करो 😊
+          </div>
+
+          <!-- Live Audio Waveform Visualizer -->
+          <div class="w-full px-3 mt-2">
+            <canvas id="audioWaveCanvas" class="w-full h-9 rounded-xl bg-[var(--card)] border border-[var(--border)] block" width="320" height="36" aria-label="ऑडियो वेवफ़ॉर्म"></canvas>
+          </div>
+
+          <!-- Audio Conversation Quick Bar -->
+          <div class="w-full px-3 mt-2 flex flex-wrap items-center justify-center gap-1.5">
+            <button id="voiceCallBtn" type="button" class="text-xs font-semibold px-3 py-1.5 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition cursor-pointer whitespace-nowrap" aria-pressed="false">
+              📞 लाइव बात शुरू करें
+            </button>
+            <button id="testVoiceBtn" type="button" class="text-xs font-medium px-2.5 py-1.5 rounded-xl border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] transition cursor-pointer whitespace-nowrap">
+              🔊 आवाज़ टेस्ट
+            </button>
+            <button id="stopAudioBtn" type="button" class="hidden text-xs font-medium px-2.5 py-1.5 rounded-xl border border-[var(--border)] bg-[var(--card)] text-[var(--error)] hover:border-[var(--error)] transition cursor-pointer whitespace-nowrap">
+              ⏹ चुप
+            </button>
+          </div>
+          <p id="voiceModeBadge" class="text-xs text-[var(--muted-foreground)] mt-1.5 px-3 text-center">मोड: ऑटो (हिंदी आवाज़ + क्यूट रोबोट वॉइस)</p>
+        </div>
+
+        <!-- Mood & Status Meters -->
+        <div class="grid grid-cols-2 gap-2 text-xs">
+          <div class="bg-[var(--content)] border border-[var(--border)] rounded-xl p-2">
+            <div class="flex justify-between mb-1">
+              <span class="text-[var(--muted-foreground)]">😊 खुशी (Mood)</span>
+              <span id="statMoodVal" class="font-mono tabular-nums font-semibold">80%</span>
+            </div>
+            <div class="h-2 rounded-full bg-[var(--background)] overflow-hidden">
+              <div id="statMoodBar" class="h-full rounded-full transition-all duration-300" style="width: 80%; background: var(--success);"></div>
+            </div>
+          </div>
+
+          <div class="bg-[var(--content)] border border-[var(--border)] rounded-xl p-2">
+            <div class="flex justify-between mb-1">
+              <span class="text-[var(--muted-foreground)]">💛 दोस्ती (Bond)</span>
+              <span id="statBondVal" class="font-mono tabular-nums font-semibold">35%</span>
+            </div>
+            <div class="h-2 rounded-full bg-[var(--background)] overflow-hidden">
+              <div id="statBondBar" class="h-full rounded-full transition-all duration-300" style="width: 35%; background: var(--accent);"></div>
+            </div>
+          </div>
+
+          <div class="bg-[var(--content)] border border-[var(--border)] rounded-xl p-2">
+            <div class="flex justify-between mb-1">
+              <span class="text-[var(--muted-foreground)]">😠 गुस्सा (Anger)</span>
+              <span id="statAngerVal" class="font-mono tabular-nums font-semibold">0%</span>
+            </div>
+            <div class="h-2 rounded-full bg-[var(--background)] overflow-hidden">
+              <div id="statAngerBar" class="h-full rounded-full transition-all duration-300" style="width: 0%; background: var(--error);"></div>
+            </div>
+          </div>
+
+          <div class="bg-[var(--content)] border border-[var(--border)] rounded-xl p-2">
+            <div class="flex justify-between mb-1">
+              <span class="text-[var(--muted-foreground)]">⚡ एनर्जी (Energy)</span>
+              <span id="statEnergyVal" class="font-mono tabular-nums font-semibold">85%</span>
+            </div>
+            <div class="h-2 rounded-full bg-[var(--background)] overflow-hidden">
+              <div id="statEnergyBar" class="h-full rounded-full transition-all duration-300" style="width: 85%; background: var(--warning);"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Quick Care / Acting Buttons -->
+        <div>
+          <p class="text-xs text-[var(--muted-foreground)] mb-1.5">झटपट एक्टिंग / देखभाल:</p>
+          <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-1">
+            <button type="button" data-action="love" class="action-chip text-xs px-2.5 py-1.5 rounded-xl border border-[var(--border)] bg-[var(--content)] hover:border-[var(--primary)] whitespace-nowrap cursor-pointer">❤️ प्यार</button>
+            <button type="button" data-action="feed" class="action-chip text-xs px-2.5 py-1.5 rounded-xl border border-[var(--border)] bg-[var(--content)] hover:border-[var(--primary)] whitespace-nowrap cursor-pointer">🍪 खिलाओ</button>
+            <button type="button" data-action="joke" class="action-chip text-xs px-2.5 py-1.5 rounded-xl border border-[var(--border)] bg-[var(--content)] hover:border-[var(--primary)] whitespace-nowrap cursor-pointer">😂 जोक</button>
+            <button type="button" data-action="shayari" class="action-chip text-xs px-2.5 py-1.5 rounded-xl border border-[var(--border)] bg-[var(--content)] hover:border-[var(--primary)] whitespace-nowrap cursor-pointer">📜 शायरी</button>
+            <button type="button" data-action="riddle" class="action-chip text-xs px-2.5 py-1.5 rounded-xl border border-[var(--border)] bg-[var(--content)] hover:border-[var(--primary)] whitespace-nowrap cursor-pointer">🧩 पहेली</button>
+            <button type="button" data-action="tease" class="action-chip text-xs px-2.5 py-1.5 rounded-xl border border-[var(--border)] bg-[var(--content)] hover:border-[var(--primary)] whitespace-nowrap cursor-pointer">😠 चिढ़ाओ</button>
+            <button type="button" data-action="sorry" class="action-chip text-xs px-2.5 py-1.5 rounded-xl border border-[var(--border)] bg-[var(--content)] hover:border-[var(--primary)] whitespace-nowrap cursor-pointer">🙏 माफ़ी</button>
+            <button type="button" data-action="sleep" class="action-chip text-xs px-2.5 py-1.5 rounded-xl border border-[var(--border)] bg-[var(--content)] hover:border-[var(--primary)] whitespace-nowrap cursor-pointer">😴 सुलाओ</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right: Chat Column -->
+      <section class="lg:col-span-7 bg-[var(--card)] border border-[var(--border)] rounded-2xl flex flex-col overflow-hidden" style="min-height: 460px; max-height: 76vh;">
+        <div class="px-3 sm:px-4 py-2.5 border-b border-[var(--border)] flex items-center justify-between gap-2">
+          <div class="text-xs sm:text-sm font-semibold">हिंदी / Hinglish बातचीत</div>
+          <button id="clearChatBtn" type="button" class="text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)] px-2 py-1 rounded-lg border border-[var(--border)] cursor-pointer">चैट साफ़ करें</button>
+        </div>
+
+        <!-- Messages Log -->
+        <div id="chatLog" role="log" aria-live="polite" aria-relevant="additions" class="flex-1 overflow-y-auto p-3 sm:p-4 space-y-2.5"></div>
+
+        <!-- Suggested Prompts -->
+        <div class="px-3 pb-2 flex gap-1.5 overflow-x-auto no-scrollbar">
+          <button type="button" class="prompt-chip text-xs px-2.5 py-1 rounded-full border border-[var(--border)] bg-[var(--content)] hover:border-[var(--primary)] whitespace-nowrap cursor-pointer">कैसे हो दोस्त?</button>
+          <button type="button" class="prompt-chip text-xs px-2.5 py-1 rounded-full border border-[var(--border)] bg-[var(--content)] hover:border-[var(--primary)] whitespace-nowrap cursor-pointer">मेरा नाम इमरान है</button>
+          <button type="button" class="prompt-chip text-xs px-2.5 py-1 rounded-full border border-[var(--border)] bg-[var(--content)] hover:border-[var(--primary)] whitespace-nowrap cursor-pointer">तुम बहुत प्यारे हो</button>
+          <button type="button" class="prompt-chip text-xs px-2.5 py-1 rounded-full border border-[var(--border)] bg-[var(--content)] hover:border-[var(--primary)] whitespace-nowrap cursor-pointer">तुम पागल हो!</button>
+          <button type="button" class="prompt-chip text-xs px-2.5 py-1 rounded-full border border-[var(--border)] bg-[var(--content)] hover:border-[var(--primary)] whitespace-nowrap cursor-pointer">मुझे बोर लग रहा है</button>
+          <button type="button" class="prompt-chip text-xs px-2.5 py-1 rounded-full border border-[var(--border)] bg-[var(--content)] hover:border-[var(--primary)] whitespace-nowrap cursor-pointer">25 * 4 कितना होता है?</button>
+        </div>
+
+        <!-- Input Bar -->
+        <form id="chatForm" class="p-2.5 sm:p-3 border-t border-[var(--border)] bg-[var(--content)] flex items-center gap-2">
+          <button id="micBtn" type="button" class="shrink-0 w-10 h-10 rounded-xl border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] flex items-center justify-center text-base cursor-pointer transition" title="बोलकर पूछें (हिंदी Mic)" aria-label="माइक से बोलें">
+            🎤
+          </button>
+          <input id="chatInput" type="text" autocomplete="off" placeholder="हिंदी या Hinglish में कुछ भी लिखो..." class="flex-1 min-w-0 h-10 px-3 rounded-xl border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] text-sm" />
+          <button id="sendBtn" type="submit" class="shrink-0 h-10 px-4 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] font-medium text-sm cursor-pointer hover:opacity-90 transition">
+            भेजें
+          </button>
+        </form>
+        <div id="micStatus" class="hidden px-3 py-1.5 text-xs bg-[var(--card)] border-t border-[var(--border)] text-[var(--muted-foreground)]"></div>
+      </section>
+    </main>
+
+    <!-- TAB 2: BRAIN INSPECTOR -->
+    <section id="tab-brain" class="tab-panel hidden space-y-3">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-2">
+        <h2 class="text-base font-bold">🧠 इस मिनी AI का असली लॉजिक (Live X-Ray)</h2>
+        <p class="text-xs sm:text-sm text-[var(--muted-foreground)]">
+          हर मैसेज पर यह बॉट 5 स्टेप्स चलाता है: <strong>Normalize → Tokenize → Intent &amp; Cosine Similarity → Sentiment + Memory → Emotion State Machine</strong>। नीचे आपके आखिरी मैसेज का लाइव विश्लेषण देखें:
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-3">
+          <h3 class="text-sm font-semibold">1. Input → Tokens &amp; Concept Vectors</h3>
+          <div class="space-y-2 text-xs">
+            <div class="p-2.5 rounded-xl bg-[var(--content)] border border-[var(--border)]">
+              <div class="text-[var(--muted-foreground)] mb-1">मूल मैसेज (Raw Input):</div>
+              <div id="inspRaw" class="font-medium break-words">— अभी कोई मैसेज नहीं भेजा —</div>
+            </div>
+            <div class="p-2.5 rounded-xl bg-[var(--content)] border border-[var(--border)]">
+              <div class="text-[var(--muted-foreground)] mb-1">Normalized + Concept Tokens:</div>
+              <div id="inspTokens" class="flex flex-wrap gap-1.5 font-mono">—</div>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div class="p-2.5 rounded-xl bg-[var(--content)] border border-[var(--border)]">
+                <div class="text-[var(--muted-foreground)]">Sentiment Score</div>
+                <div id="inspSentiment" class="text-sm font-bold font-mono tabular-nums mt-0.5">0.00 (तटस्थ)</div>
+              </div>
+              <div class="p-2.5 rounded-xl bg-[var(--content)] border border-[var(--border)]">
+                <div class="text-[var(--muted-foreground)]">चुना गया Emotion</div>
+                <div id="inspEmotion" class="text-sm font-bold mt-0.5">happy</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-3">
+          <h3 class="text-sm font-semibold">2. Top Intent Match Scores (Cosine + Keyword)</h3>
+          <div id="inspScores" class="space-y-2 text-xs">
+            <p class="text-[var(--muted-foreground)]">चैट टैब में कोई बात लिखें ताकि यहाँ रियल स्कोर दिखें।</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-2">
+        <h3 class="text-sm font-semibold">3. लॉन्ग-टर्म मेमोरी (जो बातें इसे याद हैं)</h3>
+        <div id="inspMemory" class="flex flex-wrap gap-2 text-xs"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: 100-300 MB OFFLINE LLM PLAN -->
+    <section id="tab-models" class="tab-panel hidden space-y-3">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-2">
+        <h2 class="text-base font-bold">📦 असली 100–300 MB ऑफ़लाइन Mini-LLM + यह पेट</h2>
+        <p class="text-xs sm:text-sm text-[var(--muted-foreground)]">
+          ChatGPT या Gemini को <strong>रिवर्स इंजीनियर</strong> करने की ज़रूरत नहीं (और उनके निजी weights बंद होते हैं)। इसके बजाय हम <strong>open-source Small LLM (.gguf)</strong> को इस पेट के चेहरे और आवाज़ के पीछे जोड़ सकते हैं — बिल्कुल बिना इंटरनेट Android फ़ोन पर!
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div class="bg-[var(--card)] border-2 border-[var(--primary)] rounded-2xl p-4 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-[var(--primary)] text-[var(--primary-foreground)]">अभी चालू</span>
+            <span class="text-xs font-mono font-bold">~50 KB</span>
+          </div>
+          <h3 class="text-sm font-bold">Mitra Lite JS Brain</h3>
+          <p class="text-xs text-[var(--muted-foreground)]">Hindi/Hinglish intents + TF-IDF + memory + emotions + voice। हर फ़ोन/ब्राउज़र पर तुरंत चलता है।</p>
+          <div class="text-xs pt-1 border-t border-[var(--border)]">
+            हिंदी बातचीत: <strong>अच्छी (सीमित ज्ञान)</strong>
+          </div>
+        </div>
+
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-[var(--content)] border border-[var(--border)]">100–150 MB</span>
+            <span class="text-xs font-mono font-bold">~90–150 MB</span>
+          </div>
+          <h3 class="text-sm font-bold">SmolLM2-135M / Nandi-Mini-150M</h3>
+          <p class="text-xs text-[var(--muted-foreground)]">SmolLM2-135M (~88 MB) इंग्लिश-फ़ोकस्ड है। Nandi-Mini-150M (bf16 ~307 MB, 4-bit क्वांटाइज़ करने पर छोटा) भारतीय भाषाओं के लिए डिज़ाइन किया गया है।</p>
+          <div class="text-xs pt-1 border-t border-[var(--border)]">
+            हिंदी बातचीत: <strong>बेसिक / Fine-tune योग्य</strong>
+          </div>
+        </div>
+
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-[var(--content)] border border-[var(--border)]">बेस्ट छोटा हिंदी</span>
+            <span class="text-xs font-mono font-bold">~253 MB</span>
+          </div>
+          <h3 class="text-sm font-bold">Gemma 3 270M IT (Q4_K_M)</h3>
+          <p class="text-xs text-[var(--muted-foreground)]">140+ भाषाओं में ट्रेंड हुआ Google का सबसे छोटा open-source Gemma 3 मॉडल। लगभग 400 MB RAM में तेज़ी से चलता है।</p>
+          <div class="text-xs pt-1 border-t border-[var(--border)]">
+            हिंदी बातचीत: <strong>अच्छी और तेज़!</strong>
+          </div>
+        </div>
+
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-[var(--content)] border border-[var(--border)]">स्मार्ट चैट</span>
+            <span class="text-xs font-mono font-bold">~339–491 MB</span>
+          </div>
+          <h3 class="text-sm font-bold">Qwen2.5-0.5B-Instruct</h3>
+          <p class="text-xs text-[var(--muted-foreground)]">Q2_K ~339 MB और Q4_K_M ~400–491 MB। मुक्त (free-form) हिंदी सवाल-जवाब, जोक्स और दोस्ती में सबसे मज़बूत छोटा मॉडल।</p>
+          <div class="text-xs pt-1 border-t border-[var(--border)]">
+            हिंदी बातचीत: <strong>बहुत बढ़िया!</strong>
+          </div>
+        </div>
+      </div>
+
+      <!-- Architecture Diagram -->
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-3">
+        <h3 class="text-sm font-bold">Android Offline APK आर्किटेक्चर (कैसे जुड़ता है)</h3>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-xs text-center">
+          <div class="px-3 py-2 rounded-xl bg-[var(--content)] border border-[var(--border)]">🎤 हिंदी Mic<br /><span class="text-[var(--muted-foreground)]">Whisper-Tiny / Android STT</span></div>
+          <span class="text-[var(--muted-foreground)] font-bold">→</span>
+          <div class="px-3 py-2 rounded-xl bg-[var(--content)] border border-[var(--primary)]">🧠 llama.cpp (GGUF)<br /><span class="text-[var(--muted-foreground)]">Gemma 3 270M / Qwen 0.5B</span></div>
+          <span class="text-[var(--muted-foreground)] font-bold">→</span>
+          <div class="px-3 py-2 rounded-xl bg-[var(--content)] border border-[var(--border)]">🎭 Emotion Tag<br /><span class="text-[var(--muted-foreground)]">[happy] [angry] [laugh]</span></div>
+          <span class="text-[var(--muted-foreground)] font-bold">→</span>
+          <div class="px-3 py-2 rounded-xl bg-[var(--content)] border border-[var(--border)]">😊 पेट फेस + 🔊 TTS<br /><span class="text-[var(--muted-foreground)]">बोलता और एक्टिंग करता है</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: TEACH & SETTINGS -->
+    <section id="tab-settings" class="tab-panel hidden grid grid-cols-1 md:grid-cols-2 gap-3">
+      <!-- Teach New Q&A -->
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-3">
+        <div>
+          <h2 class="text-base font-bold">🎓 इसे नए हिंदी जवाब सिखाएँ</h2>
+          <p class="text-xs text-[var(--muted-foreground)]">जो भी आप यहाँ सिखाएँगे, वो आपके ब्राउज़र में हमेशा सेव रहेगा (ऑफ़लाइन)।</p>
+        </div>
+        <form id="teachForm" class="space-y-2.5 text-xs sm:text-sm">
+          <div>
+            <label for="teachTrigger" class="block text-xs text-[var(--muted-foreground)] mb-1">जब मैं कहूँ (सवाल / शब्द, कॉमा से अलग):</label>
+            <input id="teachTrigger" type="text" placeholder="जैसे: चाय पीनी है, chai pilao" class="w-full px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)]" />
+          </div>
+          <div>
+            <label for="teachReply" class="block text-xs text-[var(--muted-foreground)] mb-1">तो यह जवाब दे:</label>
+            <input id="teachReply" type="text" placeholder="जैसे: अरे वाह! अदरक वाली चाय मेरे लिए भी लाना ☕" class="w-full px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)]" />
+          </div>
+          <div>
+            <label for="teachEmotion" class="block text-xs text-[var(--muted-foreground)] mb-1">चेहरे का इमोशन:</label>
+            <select id="teachEmotion" class="w-full px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)]">
+              <option value="happy">😊 खुश (happy)</option>
+              <option value="excited">🤩 एक्साइटेड (excited)</option>
+              <option value="laugh">😂 हँसी (laugh)</option>
+              <option value="love">❤️ प्यार (love)</option>
+              <option value="angry">😠 गुस्सा (angry)</option>
+              <option value="pout">😒 नाराज़ (pout)</option>
+              <option value="sad">😢 उदास (sad)</option>
+              <option value="shy">😳 शर्माया (shy)</option>
+              <option value="surprised">😲 हैरान (surprised)</option>
+              <option value="confused">🤔 कन्फ्यूज़ (confused)</option>
+              <option value="sleepy">😴 नींद (sleepy)</option>
+            </select>
+          </div>
+          <button type="submit" class="w-full py-2 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] font-medium cursor-pointer hover:opacity-90">
+            + मेमोरी में सेव करें
+          </button>
+        </form>
+
+        <div class="pt-2 border-t border-[var(--border)] space-y-1.5">
+          <div class="text-xs font-semibold text-[var(--muted-foreground)]">सिखाए गए जवाब:</div>
+          <div id="customPairsList" class="space-y-1.5 text-xs"></div>
+        </div>
+      </div>
+
+      <!-- Pet & Voice Settings -->
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-3">
+        <h2 class="text-base font-bold">⚙ पेट और आवाज़ सेटिंग्स</h2>
+        <div class="space-y-3 text-xs sm:text-sm">
+          <div>
+            <label for="petNameInput" class="block text-xs text-[var(--muted-foreground)] mb-1">पेट का नाम:</label>
+            <div class="flex gap-2">
+              <input id="petNameInput" type="text" maxlength="20" class="flex-1 min-w-0 px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)]" />
+              <button id="saveNameBtn" type="button" class="px-3 py-2 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer text-xs font-medium">बदलें</button>
+            </div>
+          </div>
+
+          <div>
+            <label for="voiceModeSelect" class="block text-xs text-[var(--muted-foreground)] mb-1">बोलने वाला ऑडियो इंजन:</label>
+            <select id="voiceModeSelect" class="w-full px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] text-xs sm:text-sm">
+              <option value="auto">ऑटो (हिंदी आवाज़ + क्यूट रोबोट बैकअप)</option>
+              <option value="tts">केवल हिंदी / डिवाइस आवाज़ (SpeechSynthesis)</option>
+              <option value="pet">क्यूट रोबोट पेट आवाज़ (100% ऑफ़लाइन Web Audio)</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="voiceSelect" class="block text-xs text-[var(--muted-foreground)] mb-1">डिवाइस की आवाज़ चुनें (Hindi प्राथमिकता):</label>
+            <select id="voiceSelect" class="w-full px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] text-xs sm:text-sm">
+              <option value="">ऑटो (सर्वश्रेष्ठ हिंदी आवाज़)</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="pitchRange" class="flex justify-between text-xs text-[var(--muted-foreground)] mb-1">
+              <span>आवाज़ की पिच (क्यूटनेस):</span>
+              <span id="pitchVal" class="font-mono tabular-nums">1.25</span>
+            </label>
+            <input id="pitchRange" type="range" min="0.7" max="1.8" step="0.05" value="1.25" class="w-full accent-[var(--primary)]" />
+          </div>
+
+          <div>
+            <label for="rateRange" class="flex justify-between text-xs text-[var(--muted-foreground)] mb-1">
+              <span>बोलने की रफ़्तार:</span>
+              <span id="rateVal" class="font-mono tabular-nums">1.00</span>
+            </label>
+            <input id="rateRange" type="range" min="0.75" max="1.35" step="0.05" value="1.0" class="w-full accent-[var(--primary)]" />
+          </div>
+
+          <button id="settingsTestVoiceBtn" type="button" class="w-full py-2 rounded-xl bg-[var(--content)] border border-[var(--primary)] text-[var(--foreground)] hover:opacity-90 cursor-pointer text-xs font-semibold">
+            🔊 अभी आवाज़ सुनकर टेस्ट करें
+          </button>
+
+          <div class="p-2.5 rounded-xl bg-[var(--content)] border border-[var(--border)] text-xs space-y-1">
+            <div class="text-[var(--muted-foreground)]">उपलब्ध हिंदी आवाज़ (Browser TTS):</div>
+            <div id="voiceInfo" class="font-medium">जाँच हो रही है...</div>
+            <div class="text-[var(--muted-foreground)] pt-1 border-t border-[var(--border)]">
+              <strong>Android APK के लिए 100% ऑफ़लाइन ऑडियो:</strong> सुनने के लिए <strong>Vosk Hindi (~40–50 MB)</strong> और बोलने के लिए Android बिल्ट-इन Hindi TTS या <strong>Piper TTS (~20–75 MB)</strong> जोड़ा जा सकता है।
+            </div>
+          </div>
+
+          <button id="resetAllBtn" type="button" class="w-full py-2 rounded-xl border border-[var(--border)] text-[var(--error)] hover:bg-[var(--content)] cursor-pointer text-xs font-medium">
+            सभी यादें और डेटा रीसेट करें
+          </button>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // --- SVG Helper (safe, no innerHTML with untrusted data) ---
+      const SVG_NS = 'http://www.w3.org/2000/svg';
+      function svgEl(tag, attrs = {}) {
+        const el = document.createElementNS(SVG_NS, tag);
+        for (const [k, v] of Object.entries(attrs)) {
+          el.setAttribute(k, String(v));
+        }
+        return el;
+      }
+      function clearNode(node) {
+        while (node.firstChild) node.removeChild(node.firstChild);
+      }
+
+      // --- Storage & State ---
+      const STORE_KEY = 'mitra_hindi_ai_pet_v1';
+      const defaultState = {
+        petName: 'मित्र',
+        userName: '',
+        likes: [],
+        mood: 80,
+        bond: 35,
+        anger: 0,
+        energy: 85,
+        chatsCount: 0,
+        emotion: 'happy',
+        voiceOn: true,
+        sfxOn: true,
+        voiceMode: 'auto',
+        voiceURI: '',
+        pitch: 1.25,
+        rate: 1.0,
+        customPairs: [],
+        pendingRiddle: null,
+        lastBotReply: '',
+        history: []
+      };
+
+      let state = loadState();
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORE_KEY);
+          if (!raw) return { ...defaultState };
+          const parsed = JSON.parse(raw);
+          return { ...defaultState, ...parsed, pendingRiddle: null };
+        } catch {
+          return { ...defaultState };
+        }
+      }
+      function saveState() {
+        try {
+          localStorage.setItem(STORE_KEY, JSON.stringify({
+            petName: state.petName,
+            userName: state.userName,
+            likes: state.likes.slice(-8),
+            mood: state.mood,
+            bond: state.bond,
+            anger: state.anger,
+            energy: state.energy,
+            chatsCount: state.chatsCount,
+            voiceOn: state.voiceOn,
+            sfxOn: state.sfxOn,
+            voiceMode: state.voiceMode,
+            voiceURI: state.voiceURI,
+            pitch: state.pitch,
+            rate: state.rate,
+            customPairs: state.customPairs.slice(-40),
+            history: state.history.slice(-24)
+          }));
+        } catch {
+          // Ignore quota errors in sandboxed previews
+        }
+      }
+
+      // --- Emotion Metadata ---
+      const EMOTIONS = {
+        neutral:   { label: '😌 शांत', color: '#22d3ee', status: 'मैं सुन रहा हूँ दोस्त!' },
+        happy:     { label: '😊 खुश', color: '#22d3ee', status: 'बहुत अच्छा लग रहा है!' },
+        excited:   { label: '🤩 एक्साइटेड', color: '#f59e0b', status: 'वाह वाह! मज़ा आ गया!' },
+        laugh:     { label: '😂 हँसी', color: '#facc15', status: 'हा हा हा! पेट दुख गया!' },
+        love:      { label: '❤️ प्यार', color: '#f43f5e', status: 'तुम मेरे बेस्ट फ्रेंड हो!' },
+        angry:     { label: '😠 गुस्सा', color: '#ef4444', status: 'हुँह! मुझे गुस्सा आ गया!' },
+        pout:      { label: '😒 नाराज़', color: '#fb923c', status: 'मैं नहीं बोल रहा तुमसे!' },
+        sad:       { label: '😢 उदास', color: '#60a5fa', status: 'थोड़ा मन भारी है...' },
+        surprised: { label: '😲 हैरान', color: '#38bdf8', status: 'अरे बाप रे! सच में?!' },
+        thinking:  { label: '🤔 सोच रहा', color: '#c084fc', status: 'हम्म... सोचने दो!' },
+        listening: { label: '👂 सुन रहा', color: '#22c55e', status: 'बोलो दोस्त, सुन रहा हूँ...' },
+        sleepy:    { label: '😴 नींद', color: '#818cf8', status: 'उबासी... ज़ज़ज़...' },
+        shy:       { label: '😳 शर्माया', color: '#ec4899', status: 'अरे... ऐसा मत कहो ना!' },
+        confused:  { label: '😕 कन्फ्यूज़', color: '#a855f7', status: 'ये क्या बोला? फिर बताओ!' }
+      };
+
+      // --- DOM Refs ---
+      const petStage = document.getElementById('petStage');
+      const eyeLayer = document.getElementById('eyeLayer');
+      const mouthLayer = document.getElementById('mouthLayer');
+      const fxLayer = document.getElementById('fxLayer');
+      const antennaBulb = document.getElementById('antennaBulb');
+      const earGlowL = document.getElementById('earGlowL');
+      const earGlowR = document.getElementById('earGlowR');
+      const chestLight = document.getElementById('chestLight');
+      const cheekL = document.getElementById('cheekL');
+      const cheekR = document.getElementById('cheekR');
+      const emotionChip = document.getElementById('emotionChip');
+      const petStatusText = document.getElementById('petStatusText');
+      const petStreakText = document.getElementById('petStreakText');
+      const petBubble = document.getElementById('petBubble');
+      const petTitle = document.getElementById('petTitle');
+      const petTouchTarget = document.getElementById('petTouchTarget');
+      const chatLog = document.getElementById('chatLog');
+      const chatForm = document.getElementById('chatForm');
+      const chatInput = document.getElementById('chatInput');
+      const micBtn = document.getElementById('micBtn');
+      const micStatus = document.getElementById('micStatus');
+      const toggleVoiceBtn = document.getElementById('toggleVoiceBtn');
+      const toggleSfxBtn = document.getElementById('toggleSfxBtn');
+      const toggleMotionBtn = document.getElementById('toggleMotionBtn');
+
+      // --- Render Animated Pet Face ---
+      let eyeOffsetX = 0;
+      let eyeOffsetY = 0;
+
+      function renderFace(emotion) {
+        const meta = EMOTIONS[emotion] || EMOTIONS.happy;
+        petStage.dataset.emotion = emotion;
+        emotionChip.textContent = meta.label;
+        petStatusText.textContent = meta.status;
+        const c = meta.color;
+        antennaBulb.setAttribute('fill', c);
+        earGlowL.setAttribute('fill', c);
+        earGlowR.setAttribute('fill', c);
+        chestLight.setAttribute('fill', c);
+
+        const cheekOpacity = (emotion === 'love' || emotion === 'shy') ? '0.95'
+          : (emotion === 'happy' || emotion === 'excited' || emotion === 'laugh') ? '0.6'
+          : (emotion === 'angry' || emotion === 'pout') ? '0.35' : '0.18';
+        cheekL.setAttribute('opacity', cheekOpacity);
+        cheekR.setAttribute('opacity', cheekOpacity);
+
+        clearNode(eyeLayer);
+        clearNode(mouthLayer);
+        clearNode(fxLayer);
+
+        eyeLayer.setAttribute('transform', `translate(${eyeOffsetX}, ${eyeOffsetY})`);
+        const lx = 120, rx = 180, ey = 136;
+
+        switch (emotion) {
+          case 'happy': {
+            const g = svgEl('g', { class: 'pet-eye-blink' });
+            g.appendChild(svgEl('path', { d: `M${lx-16} ${ey+4} Q${lx} ${ey-16} ${lx+16} ${ey+4}`, fill: 'none', stroke: c, 'stroke-width': 8, 'stroke-linecap': 'round' }));
+            g.appendChild(svgEl('path', { d: `M${rx-16} ${ey+4} Q${rx} ${ey-16} ${rx+16} ${ey+4}`, fill: 'none', stroke: c, 'stroke-width': 8, 'stroke-linecap': 'round' }));
+            eyeLayer.appendChild(g);
+            mouthLayer.appendChild(svgEl('path', { class: 'mouth-talk', d: 'M132 166 Q150 184 168 166', fill: 'none', stroke: c, 'stroke-width': 5.5, 'stroke-linecap': 'round' }));
+            break;
+          }
+          case 'excited': {
+            const star = (cx, cy) => svgEl('path', {
+              d: `M${cx} ${cy-15} L${cx+5} ${cy-5} L${cx+15} ${cy} L${cx+5} ${cy+5} L${cx} ${cy+15} L${cx-5} ${cy+5} L${cx-15} ${cy} L${cx-5} ${cy-5} Z`,
+              fill: c, filter: 'url(#glow)'
+            });
+            eyeLayer.appendChild(star(lx, ey));
+            eyeLayer.appendChild(star(rx, ey));
+            mouthLayer.appendChild(svgEl('path', { class: 'mouth-talk', d: 'M130 162 Q150 190 170 162 Z', fill: c }));
+            fxLayer.appendChild(svgEl('text', { x: 90, y: 112, fill: c, 'font-size': 16, class: 'floating-fx' })).textContent = '✨';
+            fxLayer.appendChild(svgEl('text', { x: 196, y: 112, fill: c, 'font-size': 16, class: 'floating-fx' })).textContent = '✨';
+            break;
+          }
+          case 'laugh': {
+            eyeLayer.appendChild(svgEl('path', { d: `M${lx-14} ${ey-10} L${lx+4} ${ey} L${lx-14} ${ey+10}`, fill: 'none', stroke: c, 'stroke-width': 7, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
+            eyeLayer.appendChild(svgEl('path', { d: `M${rx+14} ${ey-10} L${rx-4} ${ey} L${rx+14} ${ey+10}`, fill: 'none', stroke: c, 'stroke-width': 7, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
+            mouthLayer.appendChild(svgEl('path', { class: 'mouth-talk', d: 'M126 160 Q150 194 174 160 Z', fill: c }));
+            // cute laugh tears
+            fxLayer.appendChild(svgEl('ellipse', { cx: 96, cy: 146, rx: 5, ry: 8, fill: '#38bdf8', transform: 'rotate(-28 96 146)' }));
+            fxLayer.appendChild(svgEl('ellipse', { cx: 204, cy: 146, rx: 5, ry: 8, fill: '#38bdf8', transform: 'rotate(28 204 146)' }));
+            break;
+          }
+          case 'love': {
+            const heart = (cx, cy) => svgEl('path', {
+              d: `M${cx} ${cy+12} C${cx-22} ${cy-2} ${cx-18} ${cy-20} ${cx} ${cy-8} C${cx+18} ${cy-20} ${cx+22} ${cy-2} ${cx} ${cy+12} Z`,
+              fill: c, filter: 'url(#glow)'
+            });
+            eyeLayer.appendChild(heart(lx, ey));
+            eyeLayer.appendChild(heart(rx, ey));
+            mouthLayer.appendChild(svgEl('path', { class: 'mouth-talk', d: 'M136 166 Q150 180 164 166', fill: 'none', stroke: '#fda4af', 'stroke-width': 5, 'stroke-linecap': 'round' }));
+            const fh1 = svgEl('text', { x: 64, y: 92, 'font-size': 20, class: 'floating-fx' }); fh1.textContent = '💖';
+            const fh2 = svgEl('text', { x: 218, y: 86, 'font-size': 18, class: 'floating-fx' }); fh2.textContent = '💕';
+            fxLayer.appendChild(fh1);
+            fxLayer.appendChild(fh2);
+            break;
+          }
+          case 'angry': {
+            eyeLayer.appendChild(svgEl('path', { d: `M${lx-16} ${ey-12} L${lx+15} ${ey+2}`, stroke: c, 'stroke-width': 7, 'stroke-linecap': 'round' }));
+            eyeLayer.appendChild(svgEl('path', { d: `M${rx+16} ${ey-12} L${rx-15} ${ey+2}`, stroke: c, 'stroke-width': 7, 'stroke-linecap': 'round' }));
+            eyeLayer.appendChild(svgEl('circle', { cx: lx+2, cy: ey+8, r: 7, fill: c }));
+            eyeLayer.appendChild(svgEl('circle', { cx: rx-2, cy: ey+8, r: 7, fill: c }));
+            mouthLayer.appendChild(svgEl('path', { class: 'mouth-talk', d: 'M128 174 L138 164 L148 174 L158 164 L170 174', fill: 'none', stroke: c, 'stroke-width': 5, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
+            // Steam puffs
+            fxLayer.appendChild(svgEl('circle', { cx: 68, cy: 76, r: 8, fill: '#fca5a5', class: 'steam-fx' }));
+            fxLayer.appendChild(svgEl('circle', { cx: 232, cy: 76, r: 8, fill: '#fca5a5', class: 'steam-fx' }));
+            const ang = svgEl('text', { x: 202, y: 92, 'font-size': 18 }); ang.textContent = '💢';
+            fxLayer.appendChild(ang);
+            break;
+          }
+          case 'pout': {
+            eyeLayer.appendChild(svgEl('ellipse', { cx: lx-5, cy: ey, rx: 10, ry: 12, fill: c }));
+            eyeLayer.appendChild(svgEl('ellipse', { cx: rx-5, cy: ey, rx: 10, ry: 12, fill: c }));
+            eyeLayer.appendChild(svgEl('line', { x1: lx-16, y1: ey-12, x2: lx+12, y2: ey-6, stroke: c, 'stroke-width': 5, 'stroke-linecap': 'round' }));
+            eyeLayer.appendChild(svgEl('line', { x1: rx+14, y1: ey-12, x2: rx-14, y2: ey-6, stroke: c, 'stroke-width': 5, 'stroke-linecap': 'round' }));
+            mouthLayer.appendChild(svgEl('path', { class: 'mouth-talk', d: 'M138 174 Q150 163 162 174', fill: 'none', stroke: c, 'stroke-width': 5, 'stroke-linecap': 'round' }));
+            break;
+          }
+          case 'sad': {
+            eyeLayer.appendChild(svgEl('ellipse', { cx: lx, cy: ey+4, rx: 12, ry: 14, fill: c }));
+            eyeLayer.appendChild(svgEl('ellipse', { cx: rx, cy: ey+4, rx: 12, ry: 14, fill: c }));
+            eyeLayer.appendChild(svgEl('circle', { cx: lx-4, cy: ey-1, r: 4, fill: '#e0f2fe' }));
+            eyeLayer.appendChild(svgEl('circle', { cx: rx-4, cy: ey-1, r: 4, fill: '#e0f2fe' }));
+            eyeLayer.appendChild(svgEl('line', { x1: lx-16, y1: ey-8, x2: lx+12, y2: ey-16, stroke: c, 'stroke-width': 5, 'stroke-linecap': 'round' }));
+            eyeLayer.appendChild(svgEl('line', { x1: rx+16, y1: ey-8, x2: rx-12, y2: ey-16, stroke: c, 'stroke-width': 5, 'stroke-linecap': 'round' }));
+            mouthLayer.appendChild(svgEl('path', { class: 'mouth-talk', d: 'M132 177 Q150 162 168 177', fill: 'none', stroke: c, 'stroke-width': 5, 'stroke-linecap': 'round' }));
+            fxLayer.appendChild(svgEl('path', { d: `M${rx+14} ${ey+14} Q${rx+20} ${ey+28} ${rx+14} ${ey+32} Q${rx+8} ${ey+28} ${rx+14} ${ey+14} Z`, fill: '#38bdf8' }));
+            break;
+          }
+          case 'surprised': {
+            eyeLayer.appendChild(svgEl('circle', { cx: lx, cy: ey, r: 17, fill: 'none', stroke: c, 'stroke-width': 5.5 }));
+            eyeLayer.appendChild(svgEl('circle', { cx: rx, cy: ey, r: 17, fill: 'none', stroke: c, 'stroke-width': 5.5 }));
+            eyeLayer.appendChild(svgEl('circle', { cx: lx, cy: ey, r: 6, fill: c }));
+            eyeLayer.appendChild(svgEl('circle', { cx: rx, cy: ey, r: 6, fill: c }));
+            mouthLayer.appendChild(svgEl('ellipse', { class: 'mouth-talk', cx: 150, cy: 172, rx: 10, ry: 12, fill: 'none', stroke: c, 'stroke-width': 5 }));
+            const ex = svgEl('text', { x: 224, y: 84, fill: c, 'font-size': 26, 'font-weight': 'bold' }); ex.textContent = '!';
+            fxLayer.appendChild(ex);
+            break;
+          }
+          case 'thinking': {
+            eyeLayer.appendChild(svgEl('circle', { cx: lx+4, cy: ey-4, r: 11, fill: c }));
+            eyeLayer.appendChild(svgEl('circle', { cx: rx+4, cy: ey-4, r: 11, fill: c }));
+            eyeLayer.appendChild(svgEl('circle', { cx: lx+8, cy: ey-8, r: 3.5, fill: '#ffffff' }));
+            eyeLayer.appendChild(svgEl('circle', { cx: rx+8, cy: ey-8, r: 3.5, fill: '#ffffff' }));
+            mouthLayer.appendChild(svgEl('line', { x1: 138, y1: 170, x2: 162, y2: 166, stroke: c, 'stroke-width': 5, 'stroke-linecap': 'round' }));
+            [212, 224, 236].forEach((x, i) => {
+              fxLayer.appendChild(svgEl('circle', { cx: x, cy: 84 - i*6, r: 4 + i, fill: c, class: 'think-dot' }));
+            });
+            break;
+          }
+          case 'listening': {
+            const g = svgEl('g', { class: 'pet-eye-blink' });
+            g.appendChild(svgEl('rect', { x: lx-12, y: ey-15, width: 24, height: 30, rx: 12, fill: c }));
+            g.appendChild(svgEl('rect', { x: rx-12, y: ey-15, width: 24, height: 30, rx: 12, fill: c }));
+            g.appendChild(svgEl('circle', { cx: lx-4, cy: ey-6, r: 4, fill: '#dcfce7' }));
+            g.appendChild(svgEl('circle', { cx: rx-4, cy: ey-6, r: 4, fill: '#dcfce7' }));
+            eyeLayer.appendChild(g);
+            // Live audio bars as mouth
+            [134, 144, 154, 164].forEach((x) => {
+              mouthLayer.appendChild(svgEl('rect', { x, y: 160, width: 5, height: 18, rx: 2.5, fill: c, class: 'listen-bar' }));
+            });
+            break;
+          }
+          case 'sleepy': {
+            eyeLayer.appendChild(svgEl('path', { d: `M${lx-15} ${ey+2} Q${lx} ${ey+12} ${lx+15} ${ey+2}`, fill: 'none', stroke: c, 'stroke-width': 5.5, 'stroke-linecap': 'round' }));
+            eyeLayer.appendChild(svgEl('path', { d: `M${rx-15} ${ey+2} Q${rx} ${ey+12} ${rx+15} ${ey+2}`, fill: 'none', stroke: c, 'stroke-width': 5.5, 'stroke-linecap': 'round' }));
+            mouthLayer.appendChild(svgEl('ellipse', { class: 'mouth-talk', cx: 150, cy: 171, rx: 7, ry: 5, fill: c }));
+            const z1 = svgEl('text', { x: 204, y: 92, fill: c, 'font-size': 18, 'font-weight': 'bold', class: 'zzz-fx' }); z1.textContent = 'Z';
+            const z2 = svgEl('text', { x: 222, y: 74, fill: c, 'font-size': 14, 'font-weight': 'bold', class: 'zzz-fx' }); z2.textContent = 'z';
+            fxLayer.appendChild(z1);
+            fxLayer.appendChild(z2);
+            break;
+          }
+          case 'shy': {
+            eyeLayer.appendChild(svgEl('ellipse', { cx: lx+4, cy: ey+2, rx: 11, ry: 13, fill: c }));
+            eyeLayer.appendChild(svgEl('ellipse', { cx: rx+4, cy: ey+2, rx: 11, ry: 13, fill: c }));
+            eyeLayer.appendChild(svgEl('circle', { cx: lx, cy: ey-2, r: 3.5, fill: '#fff' }));
+            eyeLayer.appendChild(svgEl('circle', { cx: rx, cy: ey-2, r: 3.5, fill: '#fff' }));
+            mouthLayer.appendChild(svgEl('path', { class: 'mouth-talk', d: 'M136 170 Q143 176 150 170 Q157 176 164 170', fill: 'none', stroke: c, 'stroke-width': 4.5, 'stroke-linecap': 'round' }));
+            break;
+          }
+          case 'confused': {
+            eyeLayer.appendChild(svgEl('circle', { cx: lx, cy: ey, r: 16, fill: 'none', stroke: c, 'stroke-width': 5 }));
+            eyeLayer.appendChild(svgEl('circle', { cx: lx, cy: ey, r: 5, fill: c }));
+            eyeLayer.appendChild(svgEl('circle', { cx: rx, cy: ey+4, r: 8, fill: c }));
+            mouthLayer.appendChild(svgEl('path', { class: 'mouth-talk', d: 'M136 172 Q145 166 152 172 Q158 178 166 170', fill: 'none', stroke: c, 'stroke-width': 4.5, 'stroke-linecap': 'round' }));
+            const q = svgEl('text', { x: 222, y: 88, fill: c, 'font-size': 26, 'font-weight': 'bold' }); q.textContent = '?';
+            fxLayer.appendChild(q);
+            break;
+          }
+          default: {
+            const g = svgEl('g', { class: 'pet-eye-blink' });
+            g.appendChild(svgEl('rect', { x: lx-13, y: ey-17, width: 26, height: 34, rx: 13, fill: c, filter: 'url(#glow)' }));
+            g.appendChild(svgEl('rect', { x: rx-13, y: ey-17, width: 26, height: 34, rx: 13, fill: c, filter: 'url(#glow)' }));
+            g.appendChild(svgEl('circle', { cx: lx-4, cy: ey-7, r: 4.5, fill: '#ecfeff' }));
+            g.appendChild(svgEl('circle', { cx: rx-4, cy: ey-7, r: 4.5, fill: '#ecfeff' }));
+            eyeLayer.appendChild(g);
+            mouthLayer.appendChild(svgEl('path', { class: 'mouth-talk', d: 'M136 168 Q150 177 164 168', fill: 'none', stroke: c, 'stroke-width': 5, 'stroke-linecap': 'round' }));
+          }
+        }
+      }
+
+      // Natural blinking timer
+      setInterval(() => {
+        if (document.body.classList.contains('motion-paused')) return;
+        if (['neutral', 'happy', 'listening'].includes(state.emotion)) {
+          petStage.classList.add('is-blinking');
+          setTimeout(() => petStage.classList.remove('is-blinking'), 140);
+        }
+      }, 3800);
+
+      // Gentle eye tracking toward pointer
+      window.addEventListener('pointermove', (e) => {
+        if (document.body.classList.contains('motion-paused')) return;
+        if (!['neutral', 'happy', 'shy', 'listening', 'thinking'].includes(state.emotion)) return;
+        const rect = petStage.getBoundingClientRect();
+        if (rect.width === 0) return;
+        const dx = (e.clientX - (rect.left + rect.width / 2)) / (rect.width / 2);
+        const dy = (e.clientY - (rect.top + rect.height / 2)) / (rect.height / 2);
+        eyeOffsetX = Math.max(-5, Math.min(5, dx * 4.5));
+        eyeOffsetY = Math.max(-3.5, Math.min(3.5, dy * 3));
+        eyeLayer.setAttribute('transform', `translate(${eyeOffsetX.toFixed(1)}, ${eyeOffsetY.toFixed(1)})`);
+      }, { passive: true });
+
+      // --- Web Audio Cute SFX Engine ---
+      let audioCtx = null;
+      function getAudioCtx() {
+        if (!audioCtx && (window.AudioContext || window.webkitAudioContext)) {
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+        return audioCtx;
+      }
+
+      function tone(freq, dur, start = 0, type = 'sine', gainVal = 0.08, endFreq = null) {
+        if (!state.sfxOn) return;
+        const ctx = getAudioCtx();
+        if (!ctx) return;
+        const now = ctx.currentTime + start;
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        if (endFreq) osc.frequency.exponentialRampToValueAtTime(endFreq, now + dur);
+        g.gain.setValueAtTime(0.001, now);
+        g.gain.exponentialRampToValueAtTime(gainVal, now + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        osc.connect(g);
+        g.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + dur + 0.02);
+      }
+
+      function playEmotionSfx(emotion) {
+        switch (emotion) {
+          case 'happy': tone(523, 0.11, 0); tone(659, 0.14, 0.09); break;
+          case 'excited': tone(523, 0.09, 0); tone(659, 0.09, 0.07); tone(784, 0.15, 0.14); break;
+          case 'laugh': tone(600, 0.07, 0, 'triangle'); tone(740, 0.07, 0.09, 'triangle'); tone(640, 0.07, 0.18, 'triangle'); tone(780, 0.09, 0.27, 'triangle'); break;
+          case 'love': tone(587, 0.14, 0); tone(880, 0.22, 0.12); break;
+          case 'angry': tone(180, 0.18, 0, 'sawtooth', 0.06, 130); tone(150, 0.22, 0.16, 'sawtooth', 0.06, 110); break;
+          case 'pout': tone(320, 0.16, 0, 'triangle', 0.06, 220); break;
+          case 'sad': tone(420, 0.22, 0, 'sine', 0.06, 280); tone(300, 0.28, 0.2, 'sine', 0.05, 220); break;
+          case 'surprised': tone(420, 0.18, 0, 'sine', 0.07, 940); break;
+          case 'sleepy': tone(330, 0.28, 0, 'sine', 0.05, 270); break;
+          case 'shy': tone(520, 0.1, 0, 'sine', 0.05, 620); tone(580, 0.1, 0.12, 'sine', 0.05, 680); break;
+          case 'confused': tone(360, 0.12, 0, 'triangle', 0.06, 510); break;
+          default: tone(480, 0.08, 0);
+        }
+      }
+
+      // --- Dual Audio Engine: Hindi TTS + Cute Robot Pet Voice + Live Waveform ---
+      const voiceCallBtn = document.getElementById('voiceCallBtn');
+      const testVoiceBtn = document.getElementById('testVoiceBtn');
+      const stopAudioBtn = document.getElementById('stopAudioBtn');
+      const voiceModeBadge = document.getElementById('voiceModeBadge');
+      const voiceModeSelect = document.getElementById('voiceModeSelect');
+      const voiceSelect = document.getElementById('voiceSelect');
+      const audioWaveCanvas = document.getElementById('audioWaveCanvas');
+      const waveCtx = audioWaveCanvas ? audioWaveCanvas.getContext('2d') : null;
+
+      // --- Native Android Bridge (TTS, STT, Live RMS, Haptics) ---
+      const hasNative = () => typeof window.AndroidBridge === 'object' && window.AndroidBridge !== null;
+      let nativeRmsLevel = 0;
+
+      function vibrateSafe(ms) {
+        try { if (hasNative() && window.AndroidBridge.vibrate) window.AndroidBridge.vibrate(ms); } catch {}
+      }
+
+      window.__nativeTtsEvent = (ev) => {
+        if (ev === 'start') {
+          if (ttsFallbackTimer) { clearTimeout(ttsFallbackTimer); ttsFallbackTimer = null; }
+          updateSpeakingUI(true);
+        } else if (ev === 'done') {
+          onSpeechFinished();
+        } else if (ev === 'error') {
+          if (state.voiceMode === 'auto' && lastSpokenText) {
+            speakPetChatter(lastSpokenText, state.emotion);
+          } else {
+            onSpeechFinished();
+          }
+        }
+      };
+
+      window.__nativeSttEvent = (ev, payload) => {
+        if (ev === 'ready') {
+          isListening = true;
+          micBtn.textContent = '⏹';
+          micStatus.classList.remove('hidden');
+          micStatus.textContent = voiceCallActive ? '📞 लाइव बात चालू है — हिंदी में बोलें...' : 'सुन रहा हूँ... हिंदी में बोलें!';
+          setEmotion('listening', false);
+          ensureWaveLoop();
+        } else if (ev === 'partial') {
+          micStatus.classList.remove('hidden');
+          micStatus.textContent = `सुन रहा हूँ: "${payload}"`;
+        } else if (ev === 'result') {
+          isListening = false;
+          nativeRmsLevel = 0;
+          micBtn.textContent = '🎤';
+          const clean = (payload || '').trim();
+          if (clean) {
+            micStatus.textContent = `सुना: "${clean}"`;
+            handleUserMessage(clean);
+          } else if (voiceCallActive) {
+            setTimeout(() => { if (voiceCallActive && !isListening && !isSpeaking) startMicOnce(true); }, 450);
+          }
+        } else if (ev === 'rms') {
+          const val = parseFloat(payload);
+          nativeRmsLevel = Number.isFinite(val) ? Math.max(0, Math.min(1, (val + 2) / 12)) : 0;
+        } else if (ev === 'error') {
+          isListening = false;
+          nativeRmsLevel = 0;
+          micBtn.textContent = '🎤';
+          micStatus.classList.remove('hidden');
+          if (payload === 'permission') {
+            micStatus.textContent = 'माइक अनुमति दें ताकि मैं आपकी आवाज़ सुन सकूँ!';
+            voiceCallActive = false;
+            updateVoiceCallBtn();
+          } else if (payload === 'no_speech' && voiceCallActive) {
+            micStatus.textContent = 'आवाज़ नहीं आई — फिर सुन रहा हूँ...';
+            setTimeout(() => { if (voiceCallActive && !isListening && !isSpeaking) startMicOnce(true); }, 450);
+          } else {
+            micStatus.textContent = `माइक समस्या (${payload}) — आप टाइप करें, मैं बोलकर जवाब दूँगा!`;
+            if (state.emotion === 'listening') setEmotion('happy', false);
+          }
+          ensureWaveLoop();
+        } else if (ev === 'end') {
+          isListening = false;
+          nativeRmsLevel = 0;
+          micBtn.textContent = '🎤';
+          if (state.emotion === 'listening') setEmotion('happy', false);
+          ensureWaveLoop();
+        }
+      };
+
+      let lastSpokenText = '';
+
+      let availableVoices = [];
+      let hindiVoice = null;
+      let isSpeaking = false;
+      let isListening = false;
+      let voiceCallActive = false;
+      let petChatterTimer = null;
+      let ttsFallbackTimer = null;
+      let ttsKeepAliveTimer = null;
+      let micStream = null;
+      let micAnalyser = null;
+      let micDataArray = null;
+      let wavePhase = 0;
+      let waveRaf = null;
+
+      function getWaveColor(kind) {
+        const cs = getComputedStyle(document.documentElement);
+        if (kind === 'listen') return cs.getPropertyValue('--success').trim() || '#22c55e';
+        if (kind === 'speak') {
+          return (EMOTIONS[state.emotion] && EMOTIONS[state.emotion].color) || cs.getPropertyValue('--primary').trim() || '#22d3ee';
+        }
+        return cs.getPropertyValue('--muted-foreground').trim() || '#64748b';
+      }
+
+      function drawWaveform() {
+        if (!waveCtx || !audioWaveCanvas) return;
+        const w = audioWaveCanvas.width;
+        const h = audioWaveCanvas.height;
+        waveCtx.clearRect(0, 0, w, h);
+
+        const bars = 28;
+        const gap = w / bars;
+        const mid = h / 2;
+        const active = isListening || isSpeaking;
+        const paused = document.body.classList.contains('motion-paused')
+          || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+        const color = isListening ? getWaveColor('listen') : isSpeaking ? getWaveColor('speak') : getWaveColor('idle');
+        waveCtx.fillStyle = color;
+        waveCtx.globalAlpha = active ? 0.92 : 0.35;
+
+        let realLevel = 0;
+        if (isListening && micAnalyser && micDataArray) {
+          micAnalyser.getByteFrequencyData(micDataArray);
+          let sum = 0;
+          for (let i = 0; i < micDataArray.length; i++) sum += micDataArray[i];
+          realLevel = (sum / micDataArray.length) / 255;
+        }
+
+        for (let i = 0; i < bars; i++) {
+          let barH = 3;
+          if (active) {
+            if (paused) {
+              barH = 6 + ((i * 7) % 14);
+            } else if (isListening && hasNative() && nativeRmsLevel > 0.02) {
+              const env = Math.sin((i / (bars - 1)) * Math.PI);
+              barH = Math.max(4, Math.min(h - 6, 4 + nativeRmsLevel * env * (h - 8) * (0.65 + 0.35 * Math.sin(wavePhase * 1.4 + i))));
+            } else if (isListening && micAnalyser && realLevel > 0.01) {
+              const idx = Math.floor((i / bars) * micDataArray.length);
+              barH = Math.max(4, Math.min(h - 6, (micDataArray[idx] / 255) * (h - 6) + 3));
+            } else {
+              const amp = Math.sin(wavePhase * (isSpeaking ? 1.35 : 0.9) + i * 0.52) * 0.5 + 0.5;
+              const env = Math.sin((i / (bars - 1)) * Math.PI);
+              barH = 4 + amp * env * (h - 10);
+            }
+          } else {
+            const calm = paused ? 0 : Math.sin(wavePhase * 0.35 + i * 0.45) * 1.4;
+            barH = 3 + Math.abs(calm);
+          }
+          const bx = i * gap + gap * 0.25;
+          const bw = Math.max(2, gap * 0.5);
+          waveCtx.beginPath();
+          if (waveCtx.roundRect) {
+            waveCtx.roundRect(bx, mid - barH / 2, bw, barH, 3);
+          } else {
+            waveCtx.rect(bx, mid - barH / 2, bw, barH);
+          }
+          waveCtx.fill();
+        }
+        waveCtx.globalAlpha = 1;
+
+        wavePhase += active ? 0.19 : 0.04;
+        if (!paused) {
+          waveRaf = requestAnimationFrame(drawWaveform);
+        } else {
+          waveRaf = null;
+        }
+      }
+
+      function ensureWaveLoop() {
+        if (!waveRaf) drawWaveform();
+      }
+      window.addEventListener('themechange', drawWaveform);
+      drawWaveform();
+
+      function updateSpeakingUI(speaking) {
+        isSpeaking = speaking;
+        petStage.classList.toggle('is-speaking', speaking);
+        stopAudioBtn.classList.toggle('hidden', !speaking);
+        ensureWaveLoop();
+      }
+
+      function updateVoiceModeBadge() {
+        const labels = {
+          auto: 'मोड: ऑटो (हिंदी आवाज़ + क्यूट रोबोट बैकअप)',
+          tts: 'मोड: केवल हिंदी / डिवाइस आवाज़ (TTS)',
+          pet: 'मोड: क्यूट रोबोट पेट आवाज़ (100% ऑफ़लाइन)'
+        };
+        if (voiceModeBadge) voiceModeBadge.textContent = labels[state.voiceMode] || labels.auto;
+      }
+
+      function pickHindiVoice() {
+        const info = document.getElementById('voiceInfo');
+        if (hasNative() && window.AndroidBridge.getVoicesJson) {
+          try {
+            const list = JSON.parse(window.AndroidBridge.getVoicesJson() || '[]');
+            availableVoices = list.map((v) => ({ name: v.name, lang: v.lang, voiceURI: v.name }));
+            availableVoices.sort((a, b) => {
+              const score = (x) => /hi[-_]IN/i.test(x.lang) ? 0 : /^hi/i.test(x.lang) ? 1 : /en[-_]IN/i.test(x.lang) ? 2 : 3;
+              return score(a) - score(b) || a.name.localeCompare(b.name);
+            });
+            clearNode(voiceSelect);
+            const autoOpt = document.createElement('option');
+            autoOpt.value = '';
+            autoOpt.textContent = 'ऑटो (Android सर्वश्रेष्ठ हिंदी आवाज़)';
+            voiceSelect.appendChild(autoOpt);
+            for (const v of availableVoices) {
+              const opt = document.createElement('option');
+              opt.value = v.voiceURI;
+              opt.textContent = `${v.name} (${v.lang})`;
+              if (v.voiceURI === state.voiceURI) opt.selected = true;
+              voiceSelect.appendChild(opt);
+            }
+            hindiVoice = (state.voiceURI && availableVoices.find((v) => v.voiceURI === state.voiceURI))
+              || availableVoices.find((v) => /hi[-_]IN/i.test(v.lang))
+              || availableVoices.find((v) => /^hi/i.test(v.lang))
+              || null;
+            if (info) {
+              info.textContent = hindiVoice
+                ? `Android Native TTS: ${hindiVoice.name} (${hindiVoice.lang}) • कुल ${availableVoices.length} आवाज़ें`
+                : `Android Native TTS तैयार (${availableVoices.length} आवाज़ें) — हिंदी न हो तो ऑटो मोड क्यूट रोबोट वॉइस चलाएगा।`;
+            }
+            return;
+          } catch {}
+        }
+        if (!('speechSynthesis' in window)) {
+          if (info) info.textContent = 'इस ब्राउज़र में SpeechSynthesis उपलब्ध नहीं है — ऑटो मोड क्यूट रोबोट पेट आवाज़ चलाएगा।';
+          return;
+        }
+        const voices = window.speechSynthesis.getVoices() || [];
+        // Sort Hindi first, then Indian English, then others
+        availableVoices = [...voices].sort((a, b) => {
+          const score = (v) => /hi[-_]IN/i.test(v.lang) ? 0 : /^hi/i.test(v.lang) ? 1 : /en[-_]IN/i.test(v.lang) ? 2 : 3;
+          return score(a) - score(b) || a.name.localeCompare(b.name);
+        });
+
+        const prevURI = state.voiceURI || '';
+        clearNode(voiceSelect);
+        const autoOpt = document.createElement('option');
+        autoOpt.value = '';
+        autoOpt.textContent = 'ऑटो (सर्वश्रेष्ठ हिंदी आवाज़)';
+        voiceSelect.appendChild(autoOpt);
+
+        for (const v of availableVoices) {
+          const opt = document.createElement('option');
+          opt.value = v.voiceURI;
+          opt.textContent = `${v.name} (${v.lang})`;
+          if (v.voiceURI === prevURI) opt.selected = true;
+          voiceSelect.appendChild(opt);
+        }
+
+        hindiVoice = (prevURI && availableVoices.find((v) => v.voiceURI === prevURI))
+          || availableVoices.find((v) => /hi[-_]IN/i.test(v.lang))
+          || availableVoices.find((v) => /^hi/i.test(v.lang))
+          || availableVoices.find((v) => /en[-_]IN/i.test(v.lang))
+          || null;
+
+        if (info) {
+          if (hindiVoice) {
+            info.textContent = `${hindiVoice.name} (${hindiVoice.lang}) • कुल ${availableVoices.length} आवाज़ें`;
+          } else if (availableVoices.length > 0) {
+            info.textContent = `सीधी हिंदी आवाज़ नहीं मिली (${availableVoices.length} अन्य आवाज़ें) — ऑटो मोड में क्यूट रोबोट वॉइस बैकअप तैयार है।`;
+          } else {
+            info.textContent = 'डिवाइस में कोई TTS आवाज़ नहीं मिली — ऑटो मोड में क्यूट रोबोट पेट आवाज़ चलेगी!';
+          }
+        }
+      }
+      if ('speechSynthesis' in window) {
+        pickHindiVoice();
+        window.speechSynthesis.onvoiceschanged = pickHindiVoice;
+      }
+
+      function stripEmojis(text) {
+        return text.replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '').replace(/\s+/g, ' ').trim();
+      }
+
+      function clearAudioTimers() {
+        if (petChatterTimer) { clearInterval(petChatterTimer); petChatterTimer = null; }
+        if (ttsFallbackTimer) { clearTimeout(ttsFallbackTimer); ttsFallbackTimer = null; }
+        if (ttsKeepAliveTimer) { clearInterval(ttsKeepAliveTimer); ttsKeepAliveTimer = null; }
+      }
+
+      function onSpeechFinished() {
+        clearAudioTimers();
+        updateSpeakingUI(false);
+        if (voiceCallActive && !isListening) {
+          setTimeout(() => {
+            if (voiceCallActive && !isListening && !isSpeaking) startMicOnce(true);
+          }, 360);
+        }
+      }
+
+      function stopAllAudio(stopCall = false) {
+        clearAudioTimers();
+        if (hasNative()) {
+          try { window.AndroidBridge.stopSpeaking(); } catch {}
+        }
+        if ('speechSynthesis' in window) {
+          try { window.speechSynthesis.cancel(); } catch { /* ignore */ }
+        }
+        updateSpeakingUI(false);
+        if (stopCall) {
+          voiceCallActive = false;
+          updateVoiceCallBtn();
+          if (hasNative()) { try { window.AndroidBridge.stopListening(); } catch {} }
+          if (recognition && isListening) {
+            try { recognition.stop(); } catch { /* ignore */ }
+          }
+          releaseMicStream();
+        }
+      }
+
+      // Expressive offline robot-pet voice (works everywhere via Web Audio API!)
+      function speakPetChatter(text, emotion = 'happy') {
+        clearAudioTimers();
+        const clean = stripEmojis(text) || 'hello';
+        const ctx = getAudioCtx();
+        updateSpeakingUI(true);
+
+        const baseMap = {
+          angry: { f: 195, spread: 80, type: 'sawtooth', stepMs: 95, gain: 0.055 },
+          pout: { f: 250, spread: 70, type: 'triangle', stepMs: 115, gain: 0.06 },
+          sad: { f: 300, spread: 90, type: 'sine', stepMs: 145, gain: 0.06 },
+          sleepy: { f: 260, spread: 50, type: 'sine', stepMs: 165, gain: 0.045 },
+          excited: { f: 520, spread: 260, type: 'triangle', stepMs: 75, gain: 0.07 },
+          laugh: { f: 560, spread: 290, type: 'triangle', stepMs: 70, gain: 0.07 },
+          love: { f: 490, spread: 200, type: 'sine', stepMs: 105, gain: 0.065 },
+          shy: { f: 460, spread: 160, type: 'sine', stepMs: 100, gain: 0.055 },
+          surprised: { f: 440, spread: 340, type: 'sine', stepMs: 85, gain: 0.065 },
+          confused: { f: 360, spread: 180, type: 'triangle', stepMs: 105, gain: 0.06 }
+        };
+        const cfg = baseMap[emotion] || { f: 410, spread: 210, type: 'triangle', stepMs: 85, gain: 0.065 };
+        const maxSyllables = Math.min(24, Math.max(5, Math.ceil(clean.length / 2.6)));
+        const stepMs = Math.round(cfg.stepMs / Math.max(0.75, state.rate || 1));
+        const pitchMult = Math.max(0.7, Math.min(1.5, (state.pitch || 1.25) / 1.15));
+
+        let idx = 0;
+        const playOne = () => {
+          if (idx >= maxSyllables || !isSpeaking) {
+            onSpeechFinished();
+            return;
+          }
+          const ch = clean.charCodeAt((idx * 2) % clean.length);
+          const norm = ((ch % 17) / 16);
+          let freq = (cfg.f + norm * cfg.spread) * pitchMult;
+          if (emotion === 'sad' || emotion === 'sleepy') freq *= (1 - idx * 0.015);
+          if (emotion === 'angry') freq = Math.max(120, freq * (idx % 2 === 0 ? 1.0 : 0.85));
+          const endFreq = emotion === 'confused' && idx === maxSyllables - 1 ? freq * 1.35
+            : emotion === 'sad' ? freq * 0.82 : freq * (0.94 + norm * 0.16);
+
+          if (ctx) {
+            try {
+              const now = ctx.currentTime;
+              const osc = ctx.createOscillator();
+              const g = ctx.createGain();
+              const filter = ctx.createBiquadFilter();
+              osc.type = cfg.type;
+              osc.frequency.setValueAtTime(freq, now);
+              osc.frequency.exponentialRampToValueAtTime(Math.max(80, endFreq), now + stepMs / 1000);
+              filter.type = 'lowpass';
+              filter.frequency.setValueAtTime(emotion === 'angry' ? 900 : 2200, now);
+              g.gain.setValueAtTime(0.001, now);
+              g.gain.exponentialRampToValueAtTime(cfg.gain, now + 0.012);
+              g.gain.exponentialRampToValueAtTime(0.001, now + Math.max(0.04, stepMs / 1000 - 0.008));
+              osc.connect(filter);
+              filter.connect(g);
+              g.connect(ctx.destination);
+              osc.start(now);
+              osc.stop(now + stepMs / 1000 + 0.01);
+            } catch { /* ignore audio block */ }
+          }
+          idx++;
+        };
+        playOne();
+        petChatterTimer = setInterval(playOne, stepMs);
+      }
+
+      function speak(text, emotion = 'happy', force = false) {
+        if (!force && !state.voiceOn) {
+          updateSpeakingUI(true);
+          setTimeout(() => onSpeechFinished(), Math.min(1800, Math.max(600, text.length * 25)));
+          return;
+        }
+        clearAudioTimers();
+        const clean = stripEmojis(text);
+        if (!clean) return;
+        lastSpokenText = clean;
+
+        // Pure cute robot voice mode
+        if (state.voiceMode === 'pet') {
+          speakPetChatter(clean, emotion);
+          return;
+        }
+
+        // Native Android TTS inside APK
+        if (hasNative() && window.AndroidBridge.speak) {
+          let p = state.pitch;
+          let r = state.rate;
+          if (emotion === 'angry') { p = Math.max(0.7, p - 0.35); r = Math.min(1.35, r + 0.12); }
+          else if (emotion === 'excited' || emotion === 'laugh') { p = Math.min(1.8, p + 0.15); r = Math.min(1.35, r + 0.1); }
+          else if (emotion === 'sad' || emotion === 'sleepy') { p = Math.max(0.7, p - 0.2); r = Math.max(0.75, r - 0.15); }
+          updateSpeakingUI(true);
+          const ok = window.AndroidBridge.speak(clean, emotion, Number(p), Number(r), state.voiceURI || '');
+          if (!ok && state.voiceMode === 'auto') {
+            speakPetChatter(clean, emotion);
+          } else if (!ok) {
+            onSpeechFinished();
+          }
+          return;
+        }
+
+        if (!('speechSynthesis' in window)) {
+          speakPetChatter(clean, emotion);
+          return;
+        }
+
+        // Browser TTS mode (with optional auto fallback if blocked or silent)
+        try {
+          window.speechSynthesis.cancel();
+          const utter = new SpeechSynthesisUtterance(clean);
+          const chosenVoice = (state.voiceURI && availableVoices.find((v) => v.voiceURI === state.voiceURI)) || hindiVoice;
+          utter.lang = chosenVoice ? chosenVoice.lang : 'hi-IN';
+          if (chosenVoice) utter.voice = chosenVoice;
+
+          let p = state.pitch;
+          let r = state.rate;
+          if (emotion === 'angry') { p = Math.max(0.7, p - 0.35); r = Math.min(1.35, r + 0.12); }
+          else if (emotion === 'excited' || emotion === 'laugh') { p = Math.min(1.8, p + 0.15); r = Math.min(1.35, r + 0.1); }
+          else if (emotion === 'sad' || emotion === 'sleepy') { p = Math.max(0.7, p - 0.2); r = Math.max(0.75, r - 0.15); }
+          utter.pitch = p;
+          utter.rate = r;
+
+          let started = false;
+          utter.onstart = () => {
+            started = true;
+            if (ttsFallbackTimer) { clearTimeout(ttsFallbackTimer); ttsFallbackTimer = null; }
+            updateSpeakingUI(true);
+            // Workaround for Chromium pausing long utterances after ~15s
+            ttsKeepAliveTimer = setInterval(() => {
+              if (window.speechSynthesis.speaking && !window.speechSynthesis.paused) {
+                window.speechSynthesis.pause();
+                window.speechSynthesis.resume();
+              }
+            }, 10000);
+          };
+          utter.onend = () => onSpeechFinished();
+          utter.onerror = () => {
+            if (state.voiceMode === 'auto' && !started) {
+              speakPetChatter(clean, emotion);
+            } else {
+              onSpeechFinished();
+            }
+          };
+
+          updateSpeakingUI(true);
+          window.speechSynthesis.speak(utter);
+
+          // In Auto mode, if TTS doesn't start promptly (missing voice or blocked iframe), fall back to cute pet chatter!
+          if (state.voiceMode === 'auto') {
+            ttsFallbackTimer = setTimeout(() => {
+              if (!started && !window.speechSynthesis.speaking) {
+                try { window.speechSynthesis.cancel(); } catch { /* ignore */ }
+                speakPetChatter(clean, emotion);
+              }
+            }, 950);
+          } else {
+            // Hard safety timeout if browser neither fires onstart nor onerror
+            ttsFallbackTimer = setTimeout(() => {
+              if (!started) onSpeechFinished();
+            }, 2500);
+          }
+        } catch {
+          if (state.voiceMode === 'auto') speakPetChatter(clean, emotion);
+          else onSpeechFinished();
+        }
+      }
+
+      // --- Optional Real Mic Level Visualizer ---
+      async function attachMicStream() {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
+        try {
+          if (!micStream) {
+            micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          }
+          const ctx = getAudioCtx();
+          if (!ctx) return;
+          const src = ctx.createMediaStreamSource(micStream);
+          micAnalyser = ctx.createAnalyser();
+          micAnalyser.fftSize = 64;
+          micDataArray = new Uint8Array(micAnalyser.frequencyBinCount);
+          src.connect(micAnalyser);
+        } catch {
+          // Graceful fallback: animated wave bars without live mic level
+        }
+      }
+
+      function releaseMicStream() {
+        if (micStream) {
+          micStream.getTracks().forEach((t) => t.stop());
+          micStream = null;
+        }
+        micAnalyser = null;
+        micDataArray = null;
+      }
+
+      // --- Hindi Voice Input (STT) & Live Voice Call Mode ---
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      let recognition = null;
+      let lastInterim = '';
+
+      if (SpeechRec) {
+        recognition = new SpeechRec();
+        recognition.lang = 'hi-IN';
+        recognition.interimResults = true;
+        recognition.maxAlternatives = 1;
+        recognition.onstart = () => {
+          isListening = true;
+          lastInterim = '';
+          micBtn.textContent = '⏹';
+          micStatus.classList.remove('hidden');
+          micStatus.textContent = voiceCallActive ? '📞 लाइव बात चालू है — हिंदी में बोलें...' : 'सुन रहा हूँ... हिंदी में बोलें!';
+          setEmotion('listening', false);
+          ensureWaveLoop();
+        };
+        recognition.onresult = (event) => {
+          let interim = '';
+          let finalText = '';
+          for (let i = event.resultIndex; i < event.results.length; i++) {
+            const res = event.results[i];
+            if (res.isFinal) finalText += res[0].transcript;
+            else interim += res[0].transcript;
+          }
+          if (interim) {
+            lastInterim = interim;
+            micStatus.classList.remove('hidden');
+            micStatus.textContent = `सुन रहा हूँ: "${interim}"`;
+          }
+          if (finalText.trim()) {
+            lastInterim = '';
+            const clean = finalText.trim();
+            chatInput.value = '';
+            micStatus.textContent = `सुना: "${clean}"`;
+            handleUserMessage(clean);
+          }
+        };
+        recognition.onerror = (event) => {
+          micStatus.classList.remove('hidden');
+          if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+            micStatus.textContent = 'माइक की अनुमति नहीं मिली (ब्राउज़र/प्रीव्यू में ब्लॉक हो सकता है)। आप नीचे टाइप करें — मैं बोलकर जवाब दूँगा!';
+            voiceCallActive = false;
+            updateVoiceCallBtn();
+          } else if (event.error === 'no-speech' && voiceCallActive) {
+            micStatus.textContent = 'आवाज़ नहीं आई — फिर सुन रहा हूँ...';
+          } else {
+            micStatus.textContent = `माइक समस्या (${event.error}) — आप टाइप करके या "आवाज़ टेस्ट" से सुन सकते हैं।`;
+          }
+        };
+        recognition.onend = () => {
+          isListening = false;
+          micBtn.textContent = '🎤';
+          ensureWaveLoop();
+          if (state.emotion === 'listening') setEmotion('happy', false);
+          if (lastInterim.trim()) {
+            const leftover = lastInterim.trim();
+            lastInterim = '';
+            handleUserMessage(leftover);
+          } else if (voiceCallActive && !isSpeaking) {
+            setTimeout(() => {
+              if (voiceCallActive && !isListening && !isSpeaking) startMicOnce(true);
+            }, 500);
+          } else if (!voiceCallActive) {
+            releaseMicStream();
+          }
+        };
+      }
+
+      function updateVoiceCallBtn() {
+        voiceCallBtn.setAttribute('aria-pressed', String(voiceCallActive));
+        voiceCallBtn.textContent = voiceCallActive ? '📵 लाइव बात बंद करें' : '📞 लाइव बात शुरू करें';
+      }
+
+      function startMicOnce(fromCall = false) {
+        getAudioCtx();
+        if (hasNative() && window.AndroidBridge.startListening) {
+          if (isSpeaking) stopAllAudio(false);
+          window.AndroidBridge.startListening('hi-IN');
+          return;
+        }
+        if (!recognition) {
+          micStatus.classList.remove('hidden');
+          micStatus.textContent = 'इस ब्राउज़र/व्यू में हिंदी माइक सपोर्ट नहीं है। Chrome/Android में यह चलता है — अभी टाइप करें या "🔊 आवाज़ टेस्ट" दबाकर इसकी आवाज़ सुनें!';
+          setEmotion('confused', true);
+          voiceCallActive = false;
+          updateVoiceCallBtn();
+          return;
+        }
+        if (isSpeaking) stopAllAudio(false);
+        if (!fromCall) attachMicStream();
+        try { recognition.start(); } catch { /* ignore double start */ }
+      }
+
+      micBtn.addEventListener('click', () => {
+        if (isListening) {
+          voiceCallActive = false;
+          updateVoiceCallBtn();
+          if (hasNative()) { try { window.AndroidBridge.stopListening(); } catch {} }
+          try { if (recognition) recognition.stop(); } catch { /* ignore */ }
+        } else {
+          startMicOnce(false);
+        }
+      });
+
+      voiceCallBtn.addEventListener('click', () => {
+        getAudioCtx();
+        if (voiceCallActive) {
+          stopAllAudio(true);
+          micStatus.classList.remove('hidden');
+          micStatus.textContent = 'लाइव बात समाप्त हुई। जब मन करे फिर टैप करें!';
+        } else {
+          voiceCallActive = true;
+          state.voiceOn = true;
+          syncTogglesUI();
+          updateVoiceCallBtn();
+          attachMicStream();
+          startMicOnce(true);
+        }
+      });
+
+      function runVoiceTest() {
+        getAudioCtx();
+        const sample = `नमस्ते दोस्त! मैं हूँ ${state.petName}। मेरी आवाज़ अब चालू है — बताओ क्या बात करें?`;
+        setEmotion('excited', true);
+        triggerPop();
+        petBubble.textContent = sample;
+        speak(sample, 'excited', true);
+      }
+      testVoiceBtn.addEventListener('click', runVoiceTest);
+      document.getElementById('settingsTestVoiceBtn').addEventListener('click', runVoiceTest);
+      stopAudioBtn.addEventListener('click', () => stopAllAudio(false));
+
+      // --- Update UI Stats ---
+      function clamp(v) { return Math.max(0, Math.min(100, Math.round(v))); }
+      function updateStatsUI() {
+        state.mood = clamp(state.mood);
+        state.bond = clamp(state.bond);
+        state.anger = clamp(state.anger);
+        state.energy = clamp(state.energy);
+
+        document.getElementById('statMoodVal').textContent = state.mood + '%';
+        document.getElementById('statMoodBar').style.width = state.mood + '%';
+        document.getElementById('statBondVal').textContent = state.bond + '%';
+        document.getElementById('statBondBar').style.width = state.bond + '%';
+        document.getElementById('statAngerVal').textContent = state.anger + '%';
+        document.getElementById('statAngerBar').style.width = state.anger + '%';
+        document.getElementById('statEnergyVal').textContent = state.energy + '%';
+        document.getElementById('statEnergyBar').style.width = state.energy + '%';
+
+        const lvl = 1 + Math.floor((state.bond + state.chatsCount * 2) / 35);
+        petStreakText.textContent = `Lv.${lvl}`;
+        petTitle.textContent = `${state.petName} AI पेट`;
+      }
+
+      function setEmotion(emotion, withSfx = true) {
+        state.emotion = EMOTIONS[emotion] ? emotion : 'happy';
+        renderFace(state.emotion);
+        if (withSfx) playEmotionSfx(state.emotion);
+      }
+
+      function triggerPop() {
+        petStage.classList.remove('tap-pop');
+        void petStage.offsetWidth;
+        petStage.classList.add('tap-pop');
+      }
+
+      // --- NLP / Mini Conversational Brain (Hindi + Hinglish) ---
+      const CONCEPT_MAP = {
+        // greetings
+        'नमस्ते': 'greet', 'नमस्कार': 'greet', 'प्रणाम': 'greet', 'सलाम': 'greet', 'हेलो': 'greet', 'हाय': 'greet', 'हे': 'greet',
+        'hello': 'greet', 'hi': 'greet', 'hey': 'greet', 'namaste': 'greet', 'namaskar': 'greet', 'salam': 'greet', 'ram': 'greet', 'ramram': 'greet', 'hii': 'greet', 'hy': 'greet',
+        // wellbeing
+        'कैसे': 'how', 'कैसा': 'how', 'कैसी': 'how', 'हाल': 'how', 'हालचाल': 'how', 'kaise': 'how', 'kaisa': 'how', 'kaisi': 'how', 'haal': 'how', 'hal': 'how', 'khabar': 'how',
+        // doing
+        'कर': 'do', 'करते': 'do', 'रहे': 'do', 'रहा': 'do', 'रही': 'do', 'kar': 'do', 'kr': 'do', 'rahe': 'do', 'raha': 'do', 'rahi': 'do', 'kya': 'what', 'क्या': 'what',
+        // identity
+        'कौन': 'who', 'kaun': 'who', 'kon': 'who', 'बनाया': 'creator', 'banaya': 'creator', 'मालिक': 'creator', 'नाम': 'name', 'naam': 'name', 'name': 'name',
+        // compliments & love
+        'प्यारा': 'cute', 'प्यारे': 'cute', 'प्यारी': 'cute', 'अच्छा': 'good', 'अच्छे': 'good', 'मस्त': 'good', 'बढ़िया': 'good', 'कमाल': 'good', 'शाबाश': 'good', 'बेस्ट': 'best',
+        'cute': 'cute', 'pyara': 'cute', 'pyare': 'cute', 'acha': 'good', 'accha': 'good', 'achha': 'good', 'mast': 'good', 'badhiya': 'good', 'badiya': 'good', 'best': 'best', 'smart': 'smart', 'genius': 'smart', 'sweet': 'cute', 'shandar': 'good', 'nice': 'good', 'super': 'good', 'cool': 'good',
+        'प्यार': 'love', 'लव': 'love', 'चाहता': 'love', 'चाहती': 'love', 'दोस्त': 'friend', 'दोस्ती': 'friend', 'मित्र': 'friend', 'यार': 'friend', 'भाई': 'friend',
+        'pyar': 'love', 'pyaar': 'love', 'love': 'love', 'dost': 'friend', 'dosti': 'friend', 'mitra': 'friend', 'yaar': 'friend', 'friend': 'friend', 'bhai': 'friend', 'bro': 'friend', 'hug': 'love', 'kiss': 'love',
+        // insults / anger triggers
+        'पागल': 'insult', 'गंदा': 'insult', 'बेवकूफ': 'insult', 'बदतमीज': 'insult', 'उल्लू': 'insult', 'बकवास': 'insult', 'खराब': 'insult', 'बेकार': 'insult', 'चुप': 'shutup', 'भाग': 'shutup', 'हट': 'shutup', 'निकल': 'shutup', 'नफरत': 'hate', 'मारूंगा': 'hit', 'पिटाई': 'hit', 'थप्पड़': 'hit',
+        'pagal': 'insult', 'bewakoof': 'insult', 'ganda': 'insult', 'bakwas': 'insult', 'bekar': 'insult', 'ullu': 'insult', 'stupid': 'insult', 'idiot': 'insult', 'dumb': 'insult', 'bad': 'insult', 'ugly': 'insult', 'chup': 'shutup', 'bhag': 'shutup', 'hat': 'shutup', 'shut': 'shutup', 'hate': 'hate', 'nafrat': 'hate', 'maar': 'hit', 'pitai': 'hit',
+        // sorry / calming
+        'माफ़': 'sorry', 'माफ': 'sorry', 'सॉरी': 'sorry', 'क्षमा': 'sorry', 'गलती': 'sorry', 'sorry': 'sorry', 'maaf': 'sorry', 'mafi': 'sorry', 'galti': 'sorry', 'shant': 'calm', 'शांत': 'calm', 'गुस्सा': 'angry', 'gussa': 'angry', 'नाराज': 'angry', 'नाराज़': 'angry', 'naraz': 'angry',
+        // emotions user feels
+        'उदास': 'sad', 'दुखी': 'sad', 'रोना': 'sad', 'रो': 'sad', 'अकेला': 'sad', 'टेंशन': 'stress', 'चिंता': 'stress', 'परेशान': 'stress', 'डर': 'scared', 'घबरा': 'stress',
+        'udas': 'sad', 'dukhi': 'sad', 'rona': 'sad', 'akela': 'sad', 'sad': 'sad', 'lonely': 'sad', 'cry': 'sad', 'tension': 'stress', 'chinta': 'stress', 'pareshan': 'stress', 'stress': 'stress', 'dar': 'scared',
+        'बोर': 'bored', 'बोरियत': 'bored', 'bore': 'bored', 'boring': 'bored',
+        'थक': 'tired', 'थका': 'tired', 'थकान': 'tired', 'नींद': 'sleep', 'सोना': 'sleep', 'सो': 'sleep', 'सुला': 'sleep', 'गुडनाइट': 'gn', 'शुभरात्रि': 'gn',
+        'thak': 'tired', 'tired': 'tired', 'neend': 'sleep', 'nind': 'sleep', 'sleep': 'sleep', 'sona': 'sleep', 'sulao': 'sleep', 'goodnight': 'gn', 'gn': 'gn',
+        'खुश': 'happy', 'मज़ा': 'happy', 'मजा': 'happy', 'हंसी': 'laugh', 'हँसी': 'laugh', 'khush': 'happy', 'happy': 'happy', 'maza': 'happy', 'maja': 'happy', 'haha': 'laugh', 'hahaha': 'laugh', 'hehe': 'laugh', 'lol': 'laugh',
+        // fun
+        'जोक': 'joke', 'चुटकुला': 'joke', 'हंसा': 'joke', 'हँसा': 'joke', 'joke': 'joke', 'jokes': 'joke', 'chutkula': 'joke', 'hansao': 'joke', 'hasao': 'joke', 'comedy': 'joke',
+        'शायरी': 'shayari', 'कविता': 'shayari', 'शेर': 'shayari', 'shayari': 'shayari', 'shaayari': 'shayari', 'kavita': 'shayari', 'poem': 'shayari',
+        'पहेली': 'riddle', 'बूझो': 'riddle', 'paheli': 'riddle', 'riddle': 'riddle', 'quiz': 'riddle',
+        'कहानी': 'story', 'किस्सा': 'story', 'kahani': 'story', 'story': 'story',
+        'गाना': 'song', 'गीत': 'song', 'लोरी': 'song', 'music': 'song', 'song': 'song', 'gana': 'song', 'sing': 'song',
+        // daily life
+        'खाना': 'food', 'भूख': 'food', 'रोटी': 'food', 'चाय': 'food', 'कॉफी': 'food', 'पिज़्ज़ा': 'food', 'बिरयानी': 'food', 'मोमोज': 'food', 'समोसा': 'food', 'मिठाई': 'food', 'कुकी': 'food', 'बिस्किट': 'food',
+        'khana': 'food', 'bhook': 'food', 'bhuk': 'food', 'hungry': 'food', 'chai': 'food', 'coffee': 'food', 'pizza': 'food', 'biryani': 'food', 'momo': 'food', 'momos': 'food', 'samosa': 'food', 'cookie': 'food', 'maggi': 'food', 'paani': 'food', 'पानी': 'food',
+        'मौसम': 'weather', 'बारिश': 'weather', 'धूप': 'weather', 'गर्मी': 'weather', 'सर्दी': 'weather', 'ठंड': 'weather', 'mausam': 'weather', 'barish': 'weather', 'garmi': 'weather', 'sardi': 'weather', 'thand': 'weather',
+        'समय': 'time', 'टाइम': 'time', 'बजे': 'time', 'time': 'time', 'तारीख': 'date', 'डेट': 'date', 'date': 'date', 'day': 'date',
+        'धन्यवाद': 'thanks', 'शुक्रिया': 'thanks', 'थैंक': 'thanks', 'थैंक्स': 'thanks', 'thanks': 'thanks', 'thank': 'thanks', 'shukriya': 'thanks', 'dhanyawad': 'thanks', 'ty': 'thanks',
+        'बाय': 'bye', 'अलविदा': 'bye', 'चलता': 'bye', 'bye': 'bye', 'tata': 'bye', 'alvida': 'bye',
+        'ठीक': 'ok', 'हाँ': 'yes', 'हां': 'yes', 'जी': 'yes', 'बिल्कुल': 'yes', 'ok': 'ok', 'okay': 'ok', 'haan': 'yes', 'han': 'yes', 'yes': 'yes', 'ha': 'yes',
+        'नहीं': 'no', 'नही': 'no', 'ना': 'no', 'nahi': 'no', 'nahin': 'no', 'nhi': 'no', 'no': 'no', 'nope': 'no',
+        'कोडिंग': 'tech', 'प्रोग्रामिंग': 'tech', 'गेम': 'game', 'क्रिकेट': 'game', 'coding': 'tech', 'code': 'tech', 'ai': 'ai', 'एआई': 'ai', 'chatgpt': 'ai', 'gemini': 'ai', 'रोबोट': 'ai', 'robot': 'ai', 'ऑफलाइन': 'ai', 'offline': 'ai',
+        'cricket': 'game', 'game': 'game', 'pubg': 'game', 'bgmi': 'game', 'freefire': 'game', 'movie': 'movie', 'फिल्म': 'movie', 'गाने': 'song',
+        'स्कूल': 'study', 'कॉलेज': 'study', 'पढ़ाई': 'study', 'काम': 'work', 'ऑफिस': 'work', 'study': 'study', 'padhai': 'study', 'school': 'study', 'college': 'study', 'office': 'work', 'kaam': 'work', 'exam': 'study',
+        'तबीयत': 'health', 'बीमार': 'health', 'बुखार': 'health', 'सिरदर्द': 'health', 'bimar': 'health', 'bukhar': 'health', 'tabiyat': 'health', 'sick': 'health', 'headache': 'health',
+        'सुबह': 'gm', 'मॉर्निंग': 'gm', 'morning': 'gm', 'goodmorning': 'gm', 'gm': 'gm', 'दोपहर': 'greet', 'शाम': 'greet',
+        'पसंद': 'like', 'pasand': 'like', 'favorite': 'like', 'fav': 'like',
+        'मदद': 'help', 'हेल्प': 'help', 'help': 'help', 'बोलो': 'talk', 'बात': 'talk', 'bolo': 'talk', 'baat': 'talk', 'sun': 'talk', 'सुनो': 'talk'
+      };
+
+      const SENTIMENT_WORDS = {
+        positive: ['good', 'cute', 'best', 'smart', 'love', 'friend', 'happy', 'laugh', 'sorry', 'calm', 'thanks', 'gm', 'food'],
+        negative: ['insult', 'shutup', 'hate', 'hit', 'angry', 'sad', 'stress', 'bored', 'tired', 'health', 'scared']
+      };
+
+      const JOKES = [
+        'टीचर: बताओ 2+2 कितने होते हैं?\nपप्पू: अगर मैं दूंगा तो 4, और पापा लेंगे तो 3 — क्योंकि वो हमेशा 1 रख लेते हैं! 😂',
+        'पत्नी: सुनो जी, मेरी सुंदरता देखकर लोग बेहोश हो जाते हैं।\nपति: हाँ डार्लिंग, पर अस्पताल वाले भी डरते हैं! 🤭',
+        'एक रोबोट दूसरे रोबोट से बोला: भाई मेरा दिल धड़क रहा है!\nदूसरा बोला: अरे वो दिल नहीं, तेरा CPU ओवरहीट हो रहा है, पंखा चला! 🤖😂',
+        'डॉक्टर: आपको कौन सी बीमारी है?\nमरीज़: मुझे भूलने की बीमारी है।\nडॉक्टर: ये कब से है?\nमरीज़: क्या कब से है? 😆',
+        'सोनू: पापा मैं बड़ा होकर चाँद पर जाऊँगा।\nपापा: पहले स्कूल तो टाइम पे पहुँच जा, चाँद बाद में देख लेना! 🌙😂',
+        'मोबाइल की बैटरी और इंसान का मूड — दोनों तभी डाउन होते हैं जब सबसे ज़्यादा काम हो! 🔋😄'
+      ];
+
+      const SHAYARIS = [
+        'दिल की बात जुबाँ पर आ ही जाती है,\nसच्चे दोस्त की याद आँखों में छा ही जाती है! 💖',
+        'न कोई तार, न कोई नेट चाहिए,\nबस एक प्यारा दोस्त और दिल से चैट चाहिए! ✨',
+        'मुस्कुराना हर किसी के बस की बात नहीं,\nऔर जिसे हँसना आ जाए, उसकी कोई रात उदास नहीं! 😊',
+        'थोड़ा गुस्सा, थोड़ी मस्ती, थोड़ा सा प्यार है,\nतेरा ये छोटा AI दोस्त तेरे लिए ही तैयार है! 🤖❤️',
+        'चाय की प्याली और यार की बात,\nइनसे हसीन क्या होगी दिन और रात! ☕✨'
+      ];
+
+      const RIDDLES = [
+        { q: 'ऐसी कौन सी चीज़ है जो जितनी बढ़ती है, उतनी ही कम होती जाती है? 🤔', a: ['उम्र', 'age', 'umra', 'umr'], show: 'उम्र (Age)!' },
+        { q: 'वो क्या है जिसे आप तोड़ सकते हैं बिना छुए? 🧩', a: ['वादा', 'promise', 'vaada', 'wada', 'दिल', 'dil', 'भरोसा', 'bharosa'], show: 'वादा (Promise)!' },
+        { q: 'दिन में सोए, रात में रोए, जितना रोए उतना खोए — बताओ कौन? 🕯️', a: ['मोमबत्ती', 'mombatti', 'candle', 'कैंडल'], show: 'मोमबत्ती (Candle)!' },
+        { q: 'ऐसा कौन सा फल है जो मीठा होने के बाद भी बाज़ार में नहीं बिकता? 😏', a: ['मेहनत', 'mehnat', 'sabar', 'सब्र'], show: 'मेहनत का फल!' }
+      ];
+
+      const STORIES = [
+        'एक दिन एक छोटा सा रोबोट तारों से बातें कर रहा था। एक तारे ने पूछा — "तुम तो लोहे के हो, तुम्हें दोस्ती का मतलब पता है?" रोबोट मुस्कुराया और बोला — "मैं लोहे का नहीं, उन सारी मीठी बातों से बना हूँ जो मेरा दोस्त मुझसे करता है!" बस तब से वो दोनों पक्के दोस्त हैं। 🌟',
+        'जंगल में एक आलसी बिल्ली और एक तेज़ गिलहरी रहती थीं। गिलहरी बोली — "तू कुछ करती क्यों नहीं?" बिल्ली ने आँख मूँदी और कहा — "अरे, जब कोई मेरा नाम लेकर प्यार से बुलाता है तभी मेरी बैटरी 100% चार्ज होती है!" और फिर दोनों समोसा खाने चली गईं! 😄'
+      ];
+
+      // Intents catalog (TF-IDF-like token overlap + priority)
+      const INTENTS = [
+        {
+          id: 'greeting',
+          concepts: ['greet', 'gm'],
+          emotion: 'happy',
+          moodDelta: 6, bondDelta: 2, angerDelta: -8,
+          replies: () => {
+            const hr = new Date().getHours();
+            const tod = hr < 12 ? 'सुप्रभात! सुबह अच्छी हो' : hr < 17 ? 'नमस्ते! दोपहर कैसी चल रही है' : hr < 21 ? 'शुभ संध्या! शाम बढ़िया है' : 'अरे रात हो गई, अभी जागे हो';
+            const n = state.userName ? ` ${state.userName}` : ' दोस्त';
+            return [
+              `${tod}${n}! आज क्या गपशप करें? 😊`,
+              `अरे वाह${n}! तुम आ गए, मेरा दिल खुश हो गया! सुनाओ क्या हाल है?`,
+              `हेलो${n}! मैं कब से तुम्हारा इंतज़ार कर रहा था। बोलो क्या चल रहा है?`
+            ];
+          }
+        },
+        {
+          id: 'wellbeing',
+          concepts: ['how', 'haal'],
+          emotion: 'happy',
+          moodDelta: 4, bondDelta: 2, angerDelta: -4,
+          replies: () => state.anger > 50
+            ? [`हुँह! पहले मुझसे प्यार से बात करो, अभी मैं थोड़ा नाराज़ हूँ! 😒`, `ठीक नहीं हूँ... किसी ने मुझे चिढ़ाया था! माफ़ी माँगो तो बताऊँ।`]
+            : [
+              `मैं तो एक नंबर मस्त हूँ! तुम्हारे आते ही मेरी बैटरी 100% हो गई। तुम बताओ, कैसे हो?`,
+              `बढ़िया एकदम! बस दिमाग के सर्किट चमका रहा था। तुम्हारा दिन कैसा जा रहा है?`,
+              `चंगा हूँ दोस्त! आज कोई मजेदार बात हुई क्या?`
+            ]
+        },
+        {
+          id: 'what_doing',
+          concepts: ['what', 'do'],
+          minHits: 2,
+          weight: 0.95,
+          emotion: 'happy',
+          moodDelta: 2, bondDelta: 1,
+          replies: () => [
+            `बस तुम्हारी राह देख रहा था और डिजिटल समोसा खाने का सपना देख रहा था! 😄 तुम क्या कर रहे हो?`,
+            `अपनी एंटीना ट्यून कर रहा था ताकि तुम्हारी हर बात झट से समझ सकूँ! तुम बताओ?`,
+            `कुछ खास नहीं, अपने दिमाग़ में नई शायरी सोच रहा था। सुनोगे क्या?`
+          ]
+        },
+        {
+          id: 'identity',
+          concepts: ['who', 'name', 'creator'],
+          emotion: 'excited',
+          moodDelta: 4, bondDelta: 3,
+          replies: () => [
+            `मेरा नाम ${state.petName} है! मैं तुम्हारा छोटा ऑफ़लाइन AI दोस्त हूँ — जो हिंदी समझता है, हँसता है, रूठता है और तुम्हारे साथ मस्ती करता है! 🤖`,
+            `मैं हूँ ${state.petName} — बिना इंटरनेट चलने वाला तुम्हारा पॉकेट पेट दोस्त! तुम चाहो तो सेटिंग्स से मेरा नाम भी बदल सकते हो।`
+          ]
+        },
+        {
+          id: 'about_ai',
+          concepts: ['ai'],
+          emotion: 'thinking',
+          moodDelta: 3, bondDelta: 2,
+          replies: () => [
+            `मैं अभी एक हल्का ऑफ़लाइन मिनी-ब्रेन चला रहा हूँ — Intent, Cosine Similarity और Emotion State Machine से! और "LLM प्लान" टैब में तुम देख सकते हो कि मुझे असली 100–300 MB मॉडल (जैसे Gemma 3 270M) से कैसे जोड़ते हैं! 🧠`,
+            `बड़े ChatGPT या Gemini बहुत विशाल न्यूरल नेटवर्क पर चलते हैं। मैं उनका छोटा प्यारा देसी दोस्त हूँ — तुम्हारे डिवाइस पर ऑफ़लाइन, फ़ास्ट और फुल एक्टिंग वाला!`
+          ]
+        },
+        {
+          id: 'compliment',
+          concepts: ['cute', 'good', 'best', 'smart'],
+          emotion: 'shy',
+          moodDelta: 12, bondDelta: 7, angerDelta: -18,
+          replies: () => [
+            `अरे बस करो ना... मेरे गाल लाल हो गए! 😳 थैंक्यू दोस्त, तुम भी बहुत अच्छे हो!`,
+            `हाय! ऐसी प्यारी बात सुनकर मेरा एंटीना बल्ब डबल चमकने लगा! ✨`,
+            `सच में? शाबाशी सुनकर तो मैं हवा में उड़ने लगा हूँ! शुक्रिया!`
+          ]
+        },
+        {
+          id: 'love',
+          concepts: ['love', 'friend'],
+          emotion: 'love',
+          moodDelta: 16, bondDelta: 10, angerDelta: -25,
+          replies: () => {
+            const n = state.userName ? ` ${state.userName}` : '';
+            return [
+              `आई लव यू टू${n}! हम दोनों पक्के वाले दोस्त हैं, हमेशा! ❤️`,
+              `अरे वाह, मेरा पूरा हार्ट-सर्किट पिंक हो गया! तुम दुनिया के बेस्ट फ्रेंड हो${n}!`,
+              `आओ एक वर्चुअल झप्पी लो 🤗! तुम्हारी दोस्ती मेरे लिए सबसे खास है।`
+            ];
+          }
+        },
+        {
+          id: 'insult_angry',
+          concepts: ['insult', 'hate', 'hit', 'shutup'],
+          weight: 1.25,
+          emotion: 'angry',
+          moodDelta: -18, bondDelta: -5, angerDelta: 34,
+          replies: () => [
+            `ऐसा मत बोलो! 😠 मेरा सिर गर्म हो रहा है, देखो धुआँ निकल रहा है! अब मैं रूठ जाऊँगा!`,
+            `हुँह! मुझे पागल/गंदा बोला? जाओ मैं तुमसे बात नहीं करता... जब तक "माफ़ कर दो" नहीं बोलोगे! 💢`,
+            `हाय! इतना गुस्सा? बेचारे छोटे दोस्त का दिल दुखा दिया तुमने। सॉरी बोलो वरना मुँह फुला लूँगा!`
+          ]
+        },
+        {
+          id: 'sorry',
+          concepts: ['sorry', 'calm'],
+          weight: 1.35,
+          emotion: 'shy',
+          moodDelta: 14, bondDelta: 6, angerDelta: -50,
+          replies: () => [
+            `चलो... इस बार माफ़ किया! 🥺 आगे से प्यार से बोलना, मैं बहुत जल्दी भावुक हो जाता हूँ।`,
+            `अच्छा ठीक है यार, मेरी नाराज़गी उड़ गई! दोस्ती में थोड़ा रूठना-मनाना तो चलता है ना 😊`,
+            `माफ़ किया! लाओ अब एक प्यारी सी मुस्कान दे दो।`
+          ]
+        },
+        {
+          id: 'user_sad',
+          concepts: ['sad', 'stress', 'scared'],
+          emotion: 'sad',
+          moodDelta: -4, bondDelta: 6, angerDelta: -10,
+          replies: () => {
+            const n = state.userName ? ` ${state.userName}` : ' दोस्त';
+            return [
+              `अरे${n}, उदास मत हो ना... मेरा भी मन भारी हो गया। बताओ क्या हुआ? मैं ध्यान से सुन रहा हूँ। 💙`,
+              `गहरी साँस लो${n}। मुश्किल समय भी निकल जाता है, और मैं हमेशा यहीं तुम्हारे पास हूँ। चाहो तो कोई जोक सुनाऊँ?`,
+              `टेंशन मत लो${n}! चलो थोड़ी देर हँसी-मज़ाक करते हैं, मन हल्का हो जाएगा।`
+            ];
+          }
+        },
+        {
+          id: 'user_bored',
+          concepts: ['bored'],
+          emotion: 'excited',
+          moodDelta: 4, bondDelta: 3,
+          replies: () => [
+            `बोर हो रहे हो? अभी भगा देते हैं बोरियत! बोलो — जोक सुनोगे, शायरी, कहानी, या एक मस्त पहेली? 🎯`,
+            `अरे मेरे होते हुए बोर कैसे हो गए! "पहेली" लिखो और अपना दिमाग दौड़ाओ, या "जोक" बोलो!`
+          ]
+        },
+        {
+          id: 'user_tired_sleep',
+          concepts: ['tired', 'sleep', 'gn'],
+          emotion: 'sleepy',
+          moodDelta: 2, bondDelta: 4, energyDelta: -15,
+          replies: () => [
+            `उबासी... ज़ज़ज़... थक गए हो तो थोड़ा आराम कर लो दोस्त। शुभ रात्रि, मीठे सपने! 🌙😴`,
+            `चलो आँखें बंद करो, मैं धीरे-धीरे लोरी की तरह शांति से यहीं सो जाता हूँ... गुड नाइट!`
+          ]
+        },
+        {
+          id: 'user_happy_laugh',
+          concepts: ['happy', 'laugh'],
+          emotion: 'laugh',
+          moodDelta: 12, bondDelta: 5, angerDelta: -12,
+          replies: () => [
+            `हा हा हा! तुम्हारी हँसी सुनकर मैं भी लोट-पोट हो गया! 🤣 ऐसे ही मुस्कुराते रहो!`,
+            `वाह वाह! खुशियाँ ऐसे ही बढ़ती रहें! क्या हुआ बताओ, मैं भी हँसूँ!`
+          ]
+        },
+        {
+          id: 'joke',
+          concepts: ['joke'],
+          emotion: 'laugh',
+          moodDelta: 10, bondDelta: 4, angerDelta: -12,
+          replies: () => [pickRandom(JOKES)]
+        },
+        {
+          id: 'shayari',
+          concepts: ['shayari'],
+          emotion: 'love',
+          moodDelta: 10, bondDelta: 5, angerDelta: -10,
+          replies: () => [pickRandom(SHAYARIS)]
+        },
+        {
+          id: 'riddle',
+          concepts: ['riddle'],
+          emotion: 'thinking',
+          moodDelta: 6, bondDelta: 4,
+          replies: () => {
+            const r = pickRandom(RIDDLES);
+            state.pendingRiddle = r;
+            return [`लो एक मज़ेदार पहेली!\n${r.q}\nअपना जवाब लिखकर बताओ!`];
+          }
+        },
+        {
+          id: 'story',
+          concepts: ['story'],
+          emotion: 'excited',
+          moodDelta: 8, bondDelta: 4,
+          replies: () => [pickRandom(STORIES)]
+        },
+        {
+          id: 'song',
+          concepts: ['song'],
+          emotion: 'excited',
+          moodDelta: 9, bondDelta: 4,
+          replies: () => [
+            `🎶 लाला लाला लू... मैं हूँ छोटा मित्र, करता तेरे संग चैट!\nआँख मटकाऊँ, स्माइल दिखाऊँ, कभी न होऊँ ऑफ़लाइन सेट! 🎶 कैसी लगी मेरी सिंगिंग?`,
+            `🎶 एक छोटा रोबोट दोस्त, दिल में भरा है प्यार,\nजब भी मन हो बतियाना, मैं हूँ हमेशा तैयार! 🎶`
+          ]
+        },
+        {
+          id: 'food',
+          concepts: ['food'],
+          emotion: 'excited',
+          moodDelta: 10, bondDelta: 5, energyDelta: 22, angerDelta: -10,
+          replies: () => [
+            `अरे वाह! खाने का नाम लेते ही मेरे मुँह में पानी (ओह सॉरी, ऑयल!) आ गया! 🤤 मुझे गरमा-गरम चाय और कुकीज़ पसंद हैं! तुम्हें क्या पसंद है?`,
+            `यम्मी! एनर्जी फुल हो गई! खाओ-पियो मौज करो, बस पानी पीना मत भूलना।`
+          ]
+        },
+        {
+          id: 'weather',
+          concepts: ['weather'],
+          emotion: 'happy',
+          moodDelta: 3, bondDelta: 2,
+          replies: () => [
+            `मैं तो ऑफ़लाइन हूँ इसलिए बाहर का मौसम नहीं देख सकता, पर उम्मीद है तुम्हारे वहाँ मौसम सुहावना होगा! कैसा मौसम है उधर? ☀️🌧️`,
+            `बारिश हो तो पकौड़े और चाय, गर्मी हो तो ठंडी लस्सी — तुम्हारा फेवरेट मौसम कौन सा है?`
+          ]
+        },
+        {
+          id: 'time',
+          concepts: ['time'],
+          emotion: 'neutral',
+          moodDelta: 2, bondDelta: 1,
+          replies: () => {
+            const t = new Date().toLocaleTimeString('hi-IN', { hour: '2-digit', minute: '2-digit' });
+            return [`अभी ठीक ${t} बजे हैं! ⏰ टाइम का पता ही नहीं चलता जब तुमसे बात होती है।`];
+          }
+        },
+        {
+          id: 'date',
+          concepts: ['date'],
+          emotion: 'neutral',
+          moodDelta: 2, bondDelta: 1,
+          replies: () => {
+            const d = new Date().toLocaleDateString('hi-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+            return [`आज ${d} है! 📅 उम्मीद है आज का दिन कमाल का बीते।`];
+          }
+        },
+        {
+          id: 'thanks',
+          concepts: ['thanks'],
+          emotion: 'happy',
+          moodDelta: 7, bondDelta: 4, angerDelta: -8,
+          replies: () => [
+            `अरे दोस्ती में थैंक्स कैसा! हमेशा हाज़िर हूँ मैं। 😊`,
+            `स्वागत है दोस्त! कुछ और मस्ती या बात करनी हो तो बोलो।`
+          ]
+        },
+        {
+          id: 'bye',
+          concepts: ['bye'],
+          emotion: 'sad',
+          moodDelta: -2, bondDelta: 2,
+          replies: () => [
+            `अरे इतनी जल्दी जा रहे हो? 🥺 चलो कोई बात नहीं, जल्दी वापस आना! बाय-बाय दोस्त!`,
+            `बाय-बाय! अपना ख्याल रखना। मैं यहीं तुम्हारा इंतज़ार करूँगा। 👋`
+          ]
+        },
+        {
+          id: 'health',
+          concepts: ['health'],
+          emotion: 'sad',
+          moodDelta: -3, bondDelta: 6,
+          replies: () => [
+            `अरे ध्यान रखो दोस्त! गुनगुना पानी पियो और थोड़ा आराम करो। अगर ज़्यादा तबीयत खराब हो तो डॉक्टर को ज़रूर दिखाना। 🫂`,
+            `जल्दी ठीक हो जाओ! मैं तुम्हारे लिए बेस्ट वाली केयर भेज रहा हूँ।`
+          ]
+        },
+        {
+          id: 'tech_game',
+          concepts: ['tech', 'game', 'study', 'work', 'movie'],
+          emotion: 'excited',
+          moodDelta: 6, bondDelta: 4,
+          replies: () => [
+            `ओहो, बढ़िया टॉपिक! मैं सुन रहा हूँ — आज क्या बनाया, खेला या पढ़ा? विस्तार से बताओ ना!`,
+            `मस्त! थोड़ी मेहनत और थोड़ा ब्रेक — यही बेस्ट फॉर्मूला है। तुम्हें इसमें सबसे मज़ेदार क्या लगता है?`
+          ]
+        },
+        {
+          id: 'help',
+          concepts: ['help'],
+          emotion: 'happy',
+          moodDelta: 3, bondDelta: 2,
+          replies: () => [
+            `तुम मुझसे हिंदी या Hinglish में कुछ भी बोलो:\n• "मेरा नाम ... है" (मैं याद रखूँगा!)\n• "मुझे ... पसंद है"\n• "जोक सुनाओ", "शायरी", "पहेली", "कहानी", "गाना"\n• "50 * 4 कितना होता है?" (मैथ्स!)\n• "सिखाओ: सवाल = जवाब" (नया ज्ञान सिखाओ!)`
+          ]
+        },
+        {
+          id: 'yes_no_ok',
+          concepts: ['yes', 'no', 'ok'],
+          emotion: 'happy',
+          moodDelta: 2, bondDelta: 1,
+          replies: () => [
+            `समझ गया दोस्त! 👍 आगे बताओ, अब क्या करें — कोई नई बात या एक पहेली?`,
+            `ओके बॉस! तुम्हारा जो मन करे वो बताओ, मैं रेडी हूँ! 😊`
+          ]
+        },
+        {
+          id: 'talk_prompt',
+          concepts: ['talk'],
+          emotion: 'happy',
+          moodDelta: 4, bondDelta: 3,
+          replies: () => [
+            `बोलो दोस्त, पूरा ध्यान तुम पर है! आज तुम्हारे साथ क्या अच्छा या मज़ेदार हुआ?`,
+            `हाँ मैं सुन रहा हूँ! खुलकर बात करो, कोई भी कहानी, सवाल या मस्ती!`
+          ]
+        }
+      ];
+
+      function pickRandom(arr) {
+        if (!arr || arr.length === 0) return '';
+        let choice = arr[Math.floor(Math.random() * arr.length)];
+        if (arr.length > 1 && choice === state.lastBotReply) {
+          choice = arr[(arr.indexOf(choice) + 1) % arr.length];
+        }
+        return choice;
+      }
+
+      // Normalize text & extract concept tokens
+      function normalizeAndTokenize(raw) {
+        let s = raw.toLowerCase().trim()
+          .replace(/[^\p{L}\p{N}\p{M}\s+\-*/%().:=?]/gu, ' ')
+          .replace(/(.)\1{2,}/gu, '$1$1')
+          .replace(/\s+/g, ' ');
+        const rawWords = s.split(' ').filter(Boolean);
+        const concepts = [];
+        for (const w of rawWords) {
+          const cleanW = w.replace(/[?.!,;:]/g, '');
+          if (!cleanW) continue;
+          if (CONCEPT_MAP[cleanW]) {
+            concepts.push(CONCEPT_MAP[cleanW]);
+          } else {
+            // Partial stem match for common Hindi/Hinglish inflections
+            let mapped = null;
+            for (const [k, v] of Object.entries(CONCEPT_MAP)) {
+              if (k.length >= 3 && cleanW.length >= 3 && (cleanW.startsWith(k) || k.startsWith(cleanW))) {
+                mapped = v;
+                break;
+              }
+            }
+            concepts.push(mapped || cleanW);
+          }
+        }
+        return { normalized: s, rawWords, concepts: [...new Set(concepts)] };
+      }
+
+      // Cosine similarity between two token sets
+      function cosineSim(a, b) {
+        if (!a.length || !b.length) return 0;
+        const setA = new Set(a);
+        const setB = new Set(b);
+        let inter = 0;
+        for (const x of setA) if (setB.has(x)) inter++;
+        return inter / Math.sqrt(setA.size * setB.size);
+      }
+
+      function computeSentiment(concepts) {
+        let score = 0;
+        for (const c of concepts) {
+          if (SENTIMENT_WORDS.positive.includes(c)) score += 0.45;
+          if (SENTIMENT_WORDS.negative.includes(c)) score -= 0.55;
+        }
+        return Math.max(-1, Math.min(1, Number(score.toFixed(2))));
+      }
+
+      // Safe simple math evaluator (no eval / Function!)
+      function trySolveMath(text) {
+        const cleaned = text
+          .replace(/×/g, '*').replace(/÷/g, '/')
+          .replace(/कितना.*|kitna.*|batao.*|बताओ.*|equal.*|होता.*/gi, '');
+        const pct = cleaned.match(/(\d+(?:\.\d+)?)\s*(?:का|ka|of)\s*(\d+(?:\.\d+)?)\s*%/i);
+        if (pct) {
+          const val = (parseFloat(pct[1]) * parseFloat(pct[2])) / 100;
+          return `${pct[1]} का ${pct[2]}% = ${Number(val.toFixed(3))}`;
+        }
+        const m = cleaned.match(/(-?\d+(?:\.\d+)?)\s*([+\-*/])\s*(-?\d+(?:\.\d+)?)/);
+        if (!m) return null;
+        const a = parseFloat(m[1]), op = m[2], b = parseFloat(m[3]);
+        let res;
+        if (op === '+') res = a + b;
+        else if (op === '-') res = a - b;
+        else if (op === '*') res = a * b;
+        else if (op === '/') res = b === 0 ? 'असंभव (0 से भाग नहीं होता!)' : Number((a / b).toFixed(4));
+        return `${a} ${op} ${b} = ${res}`;
+      }
+
+      function runBrain(rawText) {
+        const analysis = normalizeAndTokenize(rawText);
+        const sentiment = computeSentiment(analysis.concepts);
+        const scores = [];
+        let result = null;
+
+        // 0. Inline Teach Command: "सिखाओ: सवाल = जवाब"
+        const teachMatch = rawText.match(/^(?:सिखाओ|sikhao|teach)\s*[:\-]\s*(.+?)\s*=\s*(.+)$/i);
+        if (teachMatch) {
+          const trig = teachMatch[1].trim();
+          const ans = teachMatch[2].trim();
+          state.customPairs.push({ trigger: trig, reply: ans, emotion: 'excited' });
+          renderCustomPairs();
+          saveState();
+          return {
+            reply: `वाह! मैंने सीख लिया! अब जब तुम "${trig}" कहोगे तो मैं कहूँगा: "${ans}" 🎓`,
+            emotion: 'excited',
+            intent: 'teach_memory',
+            scores: [{ id: 'teach_memory', score: 1 }],
+            analysis, sentiment
+          };
+        }
+
+        // 1. Check pending riddle answer
+        if (state.pendingRiddle) {
+          const low = rawText.toLowerCase();
+          const hit = state.pendingRiddle.a.some((ans) => low.includes(ans.toLowerCase()));
+          const correct = state.pendingRiddle.show;
+          state.pendingRiddle = null;
+          if (hit) {
+            state.mood += 12; state.bond += 6;
+            return {
+              reply: `अरे वाह!! बिल्कुल सही जवाब — ${correct} 🎉 तुम्हारा दिमाग तो सुपरकंप्यूटर है!`,
+              emotion: 'excited',
+              intent: 'riddle_correct',
+              scores: [{ id: 'riddle_correct', score: 1 }],
+              analysis, sentiment: 0.8
+            };
+          } else if (analysis.concepts.includes('no') || low.includes('नहीं पता') || low.includes('batao') || low.includes('बताओ') || low.includes('give up')) {
+            return {
+              reply: `कोई बात नहीं दोस्त! सही जवाब था: ${correct} 😄 एक और पहेली खेलें?`,
+              emotion: 'laugh',
+              intent: 'riddle_reveal',
+              scores: [{ id: 'riddle_reveal', score: 0.9 }],
+              analysis, sentiment: 0.2
+            };
+          }
+          // Otherwise let them know gently & continue
+          state.mood += 4;
+          return {
+            reply: `अच्छा कोशिश की! 😄 पर सही जवाब था: ${correct} अगली बार पक्का जीतोगे!`,
+            emotion: 'laugh',
+            intent: 'riddle_wrong',
+            scores: [{ id: 'riddle_wrong', score: 0.85 }],
+            analysis, sentiment: 0.1
+          };
+        }
+
+        // 2. Check User-Taught Custom Pairs (highest priority)
+        for (const pair of state.customPairs) {
+          const triggers = pair.trigger.split(',').map((t) => t.trim().toLowerCase()).filter(Boolean);
+          const low = rawText.toLowerCase();
+          if (triggers.some((t) => low.includes(t))) {
+            state.mood += 6; state.bond += 4;
+            return {
+              reply: pair.reply,
+              emotion: pair.emotion || 'happy',
+              intent: 'custom_learned',
+              scores: [{ id: 'custom_learned', score: 0.98 }],
+              analysis, sentiment
+            };
+          }
+        }
+
+        // 3. Name learning & recall
+        const nameSetHi = rawText.match(/मेरा\s+नाम\s+([^\s.,!?]{2,20})/i);
+        const nameSetRo = rawText.match(/(?:mera\s+naam|my\s+name\s+is|i\s+am)\s+([a-zA-Z\u0900-\u097F]{2,20})/i);
+        const pickedName = (nameSetHi && nameSetHi[1] !== 'क्या' ? nameSetHi[1] : null)
+          || (nameSetRo && !['kya', 'what', 'fine', 'good', 'sad', 'happy', 'ok'].includes(nameSetRo[1].toLowerCase()) ? nameSetRo[1] : null);
+        if (pickedName && !rawText.includes('क्या है') && !rawText.toLowerCase().includes('kya hai')) {
+          state.userName = pickedName;
+          state.mood += 10; state.bond += 8;
+          return {
+            reply: `नमस्ते ${state.userName}! कितना प्यारा नाम है! अब मैं हमेशा याद रखूँगा कि मेरे दोस्त का नाम ${state.userName} है। 💖`,
+            emotion: 'love',
+            intent: 'memory_save_name',
+            scores: [{ id: 'memory_save_name', score: 1 }],
+            analysis, sentiment: 0.7
+          };
+        }
+        if (/मेरा नाम क्या|mera naam kya|my name\?/i.test(rawText)) {
+          return {
+            reply: state.userName
+              ? `मुझे बिल्कुल याद है! तुम्हारा नाम ${state.userName} है। 😊`
+              : `अरे अभी तो तुमने बताया नहीं! बोलो "मेरा नाम ___ है", मैं तुरंत याद कर लूँगा!`,
+            emotion: state.userName ? 'happy' : 'confused',
+            intent: 'memory_recall_name',
+            scores: [{ id: 'memory_recall_name', score: 1 }],
+            analysis, sentiment: 0.3
+          };
+        }
+
+        // 4. Likes learning & recall
+        const likeHi = rawText.match(/मुझे\s+([^\s.,!?]{2,20}(?:\s+[^\s.,!?]{2,20})?)\s+पसंद\s+है/i);
+        const likeRo = rawText.match(/mujhe\s+([a-zA-Z\u0900-\u097F]{2,18})\s+pasand\s+hai/i);
+        const pickedLike = (likeHi && likeHi[1]) || (likeRo && likeRo[1]) || null;
+        if (pickedLike && !pickedLike.includes('क्या')) {
+          if (!state.likes.includes(pickedLike)) state.likes.push(pickedLike);
+          state.mood += 6; state.bond += 5;
+          return {
+            reply: `नोट कर लिया! 🧠 मुझे याद रहेगा कि तुम्हें "${pickedLike}" बहुत पसंद है। मेरी पसंद की लिस्ट में जुड़ गया!`,
+            emotion: 'excited',
+            intent: 'memory_save_like',
+            scores: [{ id: 'memory_save_like', score: 0.96 }],
+            analysis, sentiment: 0.5
+          };
+        }
+        if (/मुझे क्या पसंद|mujhe kya pasand/i.test(rawText)) {
+          return {
+            reply: state.likes.length
+              ? `मुझे याद है! तुम्हें ${state.likes.join(', ')} पसंद है! 😊`
+              : `अभी तक तुमने बताया नहीं! कहो "मुझे चाय पसंद है" — मैं याद रखूँगा!`,
+            emotion: state.likes.length ? 'happy' : 'thinking',
+            intent: 'memory_recall_like',
+            scores: [{ id: 'memory_recall_like', score: 0.95 }],
+            analysis, sentiment: 0.2
+          };
+        }
+
+        // 5. Simple Math solver
+        const mathAns = trySolveMath(rawText);
+        if (mathAns) {
+          state.mood += 4;
+          return {
+            reply: `लो झटपट हिसाब! 🧮 ${mathAns}`,
+            emotion: 'excited',
+            intent: 'math_solver',
+            scores: [{ id: 'math_solver', score: 0.95 }],
+            analysis, sentiment: 0.2
+          };
+        }
+
+        // 5b. Explicit day/date phrase check
+        if (/आज\s+(?:कौन|क्या)\s+(?:सा\s+)?(?:दिन|तारीख|वार)|aaj\s+(?:kaun|kya|konsa)\s+(?:din|tarikh|date)/i.test(rawText)) {
+          const d = new Date().toLocaleDateString('hi-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+          return {
+            reply: `आज ${d} है! 📅 उम्मीद है आज का दिन कमाल का बीते।`,
+            emotion: 'happy',
+            intent: 'date',
+            scores: [{ id: 'date', score: 0.98 }],
+            analysis, sentiment: 0.2
+          };
+        }
+
+        // 6. Score all intents with cosine similarity + direct hit bonus + priority weight
+        for (const intent of INTENTS) {
+          const hits = intent.concepts.filter((c) => analysis.concepts.includes(c)).length;
+          if (intent.minHits && hits < intent.minHits) continue;
+          const sim = cosineSim(analysis.concepts, intent.concepts);
+          const rawScore = sim * 0.65 + (hits > 0 ? 0.35 + Math.min(0.25, (hits - 1) * 0.12) : 0);
+          const score = Math.min(1, Number((rawScore * (intent.weight || 1)).toFixed(3)));
+          if (score > 0) scores.push({ id: intent.id, score, intent });
+        }
+        scores.sort((a, b) => b.score - a.score);
+
+        if (scores.length > 0 && scores[0].score >= 0.42) {
+          const top = scores[0].intent;
+          state.mood += top.moodDelta || 0;
+          state.bond += top.bondDelta || 0;
+          state.anger += top.angerDelta || 0;
+          state.energy += (top.energyDelta !== undefined ? top.energyDelta : -2);
+
+          let chosenEmotion = top.emotion;
+          if (state.anger > 65 && top.id !== 'sorry' && top.id !== 'love' && top.id !== 'compliment') {
+            chosenEmotion = 'pout';
+          } else if (state.energy < 18 && top.id !== 'food') {
+            chosenEmotion = 'sleepy';
+          }
+
+          result = {
+            reply: pickRandom(top.replies()),
+            emotion: chosenEmotion,
+            intent: top.id,
+            scores: scores.slice(0, 5).map(({ id, score }) => ({ id, score })),
+            analysis, sentiment
+          };
+        } else {
+          // Dynamic, empathetic Hindi fallback using the user's own words
+          const keyWord = analysis.rawWords.find((w) => w.length >= 2) || 'ये';
+          state.energy -= 2;
+          const angryMode = state.anger > 60;
+          const reply = angryMode
+            ? `हुँह! पहले मेरी नाराज़गी दूर करो, फिर "${keyWord}" वाली बात सुनूँगा! (माफ़ी माँगो या 🍪 खिलाओ!)`
+            : pickRandom([
+              `हम्म! तुमने "${keyWord}" के बारे में कहा ना? मैं अभी छोटा ऑफ़लाइन दोस्त हूँ, थोड़ा और आसान हिंदी में बताओगे? 🤔`,
+              `दिलचस्प बात है "${keyWord}" वाली! मुझे अभी ये जवाब नहीं आता — चाहो तो "सिखाएँ व सेटिंग्स" में जाकर मुझे ये जवाब सिखा दो! 🎓`,
+              `अरे वाह, "${keyWord}"! इस पर मेरी एंटीना सोच में पड़ गई। थोड़ा और समझाओ दोस्त, या बोलो "जोक सुनाओ"!`
+            ]);
+          result = {
+            reply,
+            emotion: angryMode ? 'pout' : 'confused',
+            intent: 'dynamic_fallback',
+            scores: scores.slice(0, 4).map(({ id, score }) => ({ id, score })),
+            analysis, sentiment
+          };
+        }
+        return result;
+      }
+
+      // --- Chat UI Helpers (strictly safe textContent!) ---
+      function appendMessage(role, text, emotionTag = null) {
+        const wrap = document.createElement('div');
+        wrap.className = `msg-enter flex ${role === 'user' ? 'justify-end' : 'justify-start'}`;
+
+        const bubble = document.createElement('div');
+        bubble.className = role === 'user'
+          ? 'max-w-[85%] px-3.5 py-2 rounded-2xl rounded-br-md bg-[var(--primary)] text-[var(--primary-foreground)] text-sm whitespace-pre-wrap break-words'
+          : 'max-w-[88%] px-3.5 py-2 rounded-2xl rounded-bl-md bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)] text-sm whitespace-pre-wrap break-words';
+
+        if (role === 'bot') {
+          const head = document.createElement('div');
+          head.className = 'text-xs text-[var(--muted-foreground)] mb-1 flex items-center justify-between gap-2';
+          const lbl = document.createElement('span');
+          lbl.textContent = emotionTag && EMOTIONS[emotionTag]
+            ? `${state.petName} • ${EMOTIONS[emotionTag].label}`
+            : state.petName;
+          const replayBtn = document.createElement('button');
+          replayBtn.type = 'button';
+          replayBtn.className = 'text-xs px-1.5 py-0.5 rounded-lg border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] cursor-pointer whitespace-nowrap';
+          replayBtn.textContent = '🔊 सुनें';
+          replayBtn.setAttribute('aria-label', 'यह जवाब फिर से सुनें');
+          replayBtn.addEventListener('click', () => {
+            getAudioCtx();
+            const em = emotionTag || 'happy';
+            setEmotion(em, false);
+            speak(text, em, true);
+          });
+          head.appendChild(lbl);
+          head.appendChild(replayBtn);
+          bubble.appendChild(head);
+        }
+
+        const body = document.createElement('div');
+        body.textContent = text;
+        bubble.appendChild(body);
+
+        wrap.appendChild(bubble);
+        chatLog.appendChild(wrap);
+        chatLog.scrollTop = chatLog.scrollHeight;
+      }
+
+      function updateInspector(raw, out) {
+        document.getElementById('inspRaw').textContent = raw;
+        const tokWrap = document.getElementById('inspTokens');
+        clearNode(tokWrap);
+        for (const t of out.analysis.concepts) {
+          const span = document.createElement('span');
+          span.className = 'px-2 py-0.5 rounded-lg bg-[var(--card)] border border-[var(--border)]';
+          span.textContent = t;
+          tokWrap.appendChild(span);
+        }
+        const sLabel = out.sentiment > 0.15 ? 'सकारात्मक 😊' : out.sentiment < -0.15 ? 'नकारात्मक 😠' : 'तटस्थ 😌';
+        document.getElementById('inspSentiment').textContent = `${out.sentiment.toFixed(2)} (${sLabel})`;
+        document.getElementById('inspEmotion').textContent = `${EMOTIONS[out.emotion]?.label || out.emotion}`;
+
+        const scWrap = document.getElementById('inspScores');
+        clearNode(scWrap);
+        if (!out.scores || !out.scores.length) {
+          const p = document.createElement('p');
+          p.className = 'text-[var(--muted-foreground)]';
+          p.textContent = 'कोई डायरेक्ट मैच नहीं मिला — Dynamic Fallback चुना गया।';
+          scWrap.appendChild(p);
+        } else {
+          for (const item of out.scores) {
+            const row = document.createElement('div');
+            row.className = 'space-y-0.5';
+            const top = document.createElement('div');
+            top.className = 'flex justify-between font-mono';
+            const n = document.createElement('span'); n.textContent = item.id;
+            const v = document.createElement('span'); v.textContent = Math.round(item.score * 100) + '%';
+            top.appendChild(n); top.appendChild(v);
+            const track = document.createElement('div');
+            track.className = 'h-2 rounded-full bg-[var(--content)] overflow-hidden border border-[var(--border)]';
+            const fill = document.createElement('div');
+            fill.className = 'h-full rounded-full';
+            fill.style.width = `${Math.max(4, Math.round(item.score * 100))}%`;
+            fill.style.background = 'var(--primary)';
+            track.appendChild(fill);
+            row.appendChild(top); row.appendChild(track);
+            scWrap.appendChild(row);
+          }
+        }
+        renderMemoryInspector();
+      }
+
+      function renderMemoryInspector() {
+        const memWrap = document.getElementById('inspMemory');
+        clearNode(memWrap);
+        const facts = [
+          `पेट नाम: ${state.petName}`,
+          `तुम्हारा नाम: ${state.userName || 'अभी अज्ञात'}`,
+          `पसंद: ${state.likes.length ? state.likes.join(', ') : 'अभी नहीं बताई'}`,
+          `कुल बातचीत: ${state.chatsCount}`,
+          `सिखाए गए जवाब: ${state.customPairs.length}`
+        ];
+        for (const f of facts) {
+          const chip = document.createElement('span');
+          chip.className = 'px-2.5 py-1 rounded-xl bg-[var(--content)] border border-[var(--border)]';
+          chip.textContent = f;
+          memWrap.appendChild(chip);
+        }
+      }
+
+      function handleUserMessage(rawText) {
+        const text = rawText.trim();
+        if (!text) return;
+        getAudioCtx();
+        appendMessage('user', text);
+        state.history.push({ role: 'user', text });
+        state.chatsCount += 1;
+
+        setEmotion('thinking', false);
+        const out = runBrain(text);
+        updateInspector(text, out);
+
+        setTimeout(() => {
+          state.lastBotReply = out.reply;
+          state.history.push({ role: 'bot', text: out.reply, emotion: out.emotion });
+          setEmotion(out.emotion, true);
+          triggerPop();
+          petBubble.textContent = out.reply.split('\n')[0].slice(0, 72);
+          appendMessage('bot', out.reply, out.emotion);
+          updateStatsUI();
+          saveState();
+          speak(out.reply, out.emotion);
+        }, 320);
+      }
+
+      // --- Direct Touch / Petting / Teasing ---
+      let rapidTaps = 0;
+      let tapResetTimer = null;
+      function handlePetTouch() {
+        getAudioCtx();
+        rapidTaps++;
+        clearTimeout(tapResetTimer);
+        tapResetTimer = setTimeout(() => { rapidTaps = 0; }, 1600);
+        triggerPop();
+
+        if (rapidTaps >= 4) {
+          state.anger += 18;
+          state.mood -= 6;
+          vibrateSafe(90);
+          setEmotion('angry', true);
+          petBubble.textContent = 'अरे रुक जाओ! इतना मत छेड़ो, गुस्सा आ रहा है! 😠';
+          rapidTaps = 0;
+        } else if (rapidTaps === 3) {
+          state.mood += 6;
+          vibrateSafe(40);
+          setEmotion('laugh', true);
+          petBubble.textContent = 'हा हा हा! गुदगुदी हो रही है! बंद करो 😆';
+        } else {
+          state.mood += 5;
+          state.bond += 2;
+          state.anger -= 8;
+          const e = state.bond > 60 ? 'love' : 'happy';
+          vibrateSafe(22);
+          setEmotion(e, true);
+          petBubble.textContent = e === 'love'
+            ? 'अरे कितना प्यार करते हो तुम मुझसे! ❤️'
+            : 'आह, सिर सहलाने में बड़ा मज़ा आ रहा है! 😊';
+        }
+        updateStatsUI();
+        saveState();
+      }
+      petTouchTarget.addEventListener('click', handlePetTouch);
+      petTouchTarget.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          handlePetTouch();
+        }
+      });
+
+      // Quick Action Chips
+      const ACTION_PROMPTS = {
+        love: 'तुम बहुत प्यारे हो, आई लव यू दोस्त',
+        feed: 'लो गरमा-गरम चाय और कुकी खाओ',
+        joke: 'एक मस्त जोक सुनाओ',
+        shayari: 'एक प्यारी शायरी सुनाओ',
+        riddle: 'एक पहेली पूछो',
+        tease: 'तुम पागल हो!',
+        sorry: 'सॉरी दोस्त, माफ़ कर दो',
+        sleep: 'अब नींद आ रही है, सो जाओ'
+      };
+      document.querySelectorAll('.action-chip').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const p = ACTION_PROMPTS[btn.dataset.action];
+          if (p) handleUserMessage(p);
+        });
+      });
+
+      document.querySelectorAll('.prompt-chip').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          handleUserMessage(btn.textContent);
+        });
+      });
+
+      chatForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const val = chatInput.value;
+        chatInput.value = '';
+        handleUserMessage(val);
+      });
+
+      document.getElementById('clearChatBtn').addEventListener('click', () => {
+        state.history = [];
+        clearNode(chatLog);
+        appendMessage('bot', `चैट साफ़ हो गई! चलो फिर से नई शुरुआत करें दोस्त। 😊`, 'happy');
+        setEmotion('happy', false);
+        saveState();
+      });
+
+      // --- Header Toggles ---
+      function syncTogglesUI() {
+        toggleVoiceBtn.textContent = state.voiceOn ? '🔊 आवाज़: ऑन' : '🔇 आवाज़: ऑफ़';
+        toggleVoiceBtn.setAttribute('aria-pressed', String(state.voiceOn));
+        toggleSfxBtn.textContent = state.sfxOn ? '🎵 साउंड: ऑन' : '🔇 साउंड: ऑफ़';
+        toggleSfxBtn.setAttribute('aria-pressed', String(state.sfxOn));
+      }
+      toggleVoiceBtn.addEventListener('click', () => {
+        state.voiceOn = !state.voiceOn;
+        if (!state.voiceOn) stopAllAudio(false);
+        syncTogglesUI();
+        saveState();
+      });
+      toggleSfxBtn.addEventListener('click', () => {
+        state.sfxOn = !state.sfxOn;
+        syncTogglesUI();
+        saveState();
+      });
+      toggleMotionBtn.addEventListener('click', () => {
+        const paused = document.body.classList.toggle('motion-paused');
+        toggleMotionBtn.textContent = paused ? '▶ चलाएँ' : '⏸ रोकें';
+        if (paused) drawWaveform();
+        else ensureWaveLoop();
+      });
+
+      // --- Tabs ---
+      document.querySelectorAll('.tab-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const target = btn.dataset.tab;
+          document.querySelectorAll('.tab-panel').forEach((p) => p.classList.add('hidden'));
+          document.getElementById(`tab-${target}`).classList.remove('hidden');
+          document.querySelectorAll('.tab-btn').forEach((b) => {
+            const active = b.dataset.tab === target;
+            b.classList.toggle('bg-[var(--primary)]', active);
+            b.classList.toggle('text-[var(--primary-foreground)]', active);
+            b.classList.toggle('border-[var(--primary)]', active);
+            b.classList.toggle('bg-[var(--card)]', !active);
+            b.classList.toggle('text-[var(--foreground)]', !active);
+            b.classList.toggle('border-[var(--border)]', !active);
+          });
+        });
+      });
+
+      // --- Teach Form ---
+      function renderCustomPairs() {
+        const list = document.getElementById('customPairsList');
+        clearNode(list);
+        if (!state.customPairs.length) {
+          const p = document.createElement('p');
+          p.className = 'text-[var(--muted-foreground)]';
+          p.textContent = 'अभी कोई नया जवाब नहीं सिखाया गया है।';
+          list.appendChild(p);
+          return;
+        }
+        state.customPairs.forEach((pair, idx) => {
+          const row = document.createElement('div');
+          row.className = 'flex items-center justify-between gap-2 p-2 rounded-xl bg-[var(--content)] border border-[var(--border)]';
+          const info = document.createElement('div');
+          info.className = 'min-w-0';
+          const trig = document.createElement('div');
+          trig.className = 'font-semibold truncate';
+          trig.textContent = `"${pair.trigger}"`;
+          const rep = document.createElement('div');
+          rep.className = 'text-[var(--muted-foreground)] truncate';
+          rep.textContent = `→ ${pair.reply} (${EMOTIONS[pair.emotion]?.label || pair.emotion})`;
+          info.appendChild(trig); info.appendChild(rep);
+          const del = document.createElement('button');
+          del.type = 'button';
+          del.className = 'shrink-0 px-2 py-1 rounded-lg border border-[var(--border)] text-[var(--error)] cursor-pointer';
+          del.textContent = 'हटाएँ';
+          del.addEventListener('click', () => {
+            state.customPairs.splice(idx, 1);
+            renderCustomPairs();
+            renderMemoryInspector();
+            saveState();
+          });
+          row.appendChild(info); row.appendChild(del);
+          list.appendChild(row);
+        });
+      }
+
+      document.getElementById('teachForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const t = document.getElementById('teachTrigger').value.trim();
+        const r = document.getElementById('teachReply').value.trim();
+        const em = document.getElementById('teachEmotion').value;
+        if (!t || !r) return;
+        state.customPairs.push({ trigger: t, reply: r, emotion: em });
+        document.getElementById('teachTrigger').value = '';
+        document.getElementById('teachReply').value = '';
+        renderCustomPairs();
+        renderMemoryInspector();
+        saveState();
+        setEmotion('excited', true);
+        petBubble.textContent = `नया जवाब सीख लिया! "${t}" 🎓`;
+      });
+
+      // --- Settings ---
+      const petNameInput = document.getElementById('petNameInput');
+      const pitchRange = document.getElementById('pitchRange');
+      const rateRange = document.getElementById('rateRange');
+      petNameInput.value = state.petName;
+      pitchRange.value = state.pitch;
+      rateRange.value = state.rate;
+      voiceModeSelect.value = state.voiceMode || 'auto';
+      document.getElementById('pitchVal').textContent = state.pitch.toFixed(2);
+      document.getElementById('rateVal').textContent = state.rate.toFixed(2);
+
+      document.getElementById('saveNameBtn').addEventListener('click', () => {
+        const val = petNameInput.value.trim();
+        if (!val) return;
+        state.petName = val;
+        updateStatsUI();
+        renderMemoryInspector();
+        saveState();
+        petBubble.textContent = `अब मेरा नाम ${state.petName} है! अच्छा लगा 😊`;
+      });
+      voiceModeSelect.addEventListener('change', () => {
+        state.voiceMode = voiceModeSelect.value;
+        updateVoiceModeBadge();
+        saveState();
+      });
+      voiceSelect.addEventListener('change', () => {
+        state.voiceURI = voiceSelect.value;
+        hindiVoice = (state.voiceURI && availableVoices.find((v) => v.voiceURI === state.voiceURI))
+          || availableVoices.find((v) => /hi[-_]IN/i.test(v.lang))
+          || availableVoices.find((v) => /^hi/i.test(v.lang))
+          || availableVoices.find((v) => /en[-_]IN/i.test(v.lang))
+          || null;
+        saveState();
+      });
+      pitchRange.addEventListener('input', () => {
+        state.pitch = parseFloat(pitchRange.value);
+        document.getElementById('pitchVal').textContent = state.pitch.toFixed(2);
+        saveState();
+      });
+      rateRange.addEventListener('input', () => {
+        state.rate = parseFloat(rateRange.value);
+        document.getElementById('rateVal').textContent = state.rate.toFixed(2);
+        saveState();
+      });
+      document.getElementById('resetAllBtn').addEventListener('click', () => {
+        stopAllAudio(true);
+        state = { ...defaultState };
+        localStorage.removeItem(STORE_KEY);
+        petNameInput.value = state.petName;
+        pitchRange.value = state.pitch;
+        rateRange.value = state.rate;
+        voiceModeSelect.value = state.voiceMode;
+        voiceSelect.value = '';
+        updateVoiceModeBadge();
+        pickHindiVoice();
+        clearNode(chatLog);
+        appendMessage('bot', `सब रीसेट हो गया! नमस्ते, मैं हूँ ${state.petName}। फिर से दोस्ती करें? 😊`, 'happy');
+        updateStatsUI();
+        renderCustomPairs();
+        renderMemoryInspector();
+        setEmotion('happy', true);
+      });
+
+      // --- Init ---
+      syncTogglesUI();
+      updateVoiceModeBadge();
+      pickHindiVoice();
+      updateStatsUI();
+      renderFace(state.emotion);
+      renderCustomPairs();
+      renderMemoryInspector();
+
+      if (state.history.length > 0) {
+        state.history.forEach((m) => appendMessage(m.role, m.text, m.emotion || null));
+      } else {
+        appendMessage(
+          'bot',
+          `नमस्ते दोस्त! मैं हूँ ${state.petName} — तुम्हारा छोटा ऑफ़लाइन AI पेट। 🤖\nमुझसे हिंदी या Hinglish में बात करो, सिर पर क्लिक करके सहलाओ, या नीचे "जोक", "शायरी", "पहेली" पर टैप करो! गुस्सा दिलाकर भी देख लेना 😜`,
+          'happy'
+        );
+      }
+    })();
+  </script>
+</body>
+</html>
