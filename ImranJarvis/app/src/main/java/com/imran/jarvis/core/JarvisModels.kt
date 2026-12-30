@@ -49,6 +49,38 @@ enum class GeminiModel(
     }
 }
 
+enum class LiveVoice(val voiceName: String, val label: String) {
+    FOLA("Fola", "Fola (Default)"),
+    PUCK("Puck", "Puck (Energetic)"),
+    CHARON("Charon", "Charon (Calm)"),
+    KORE("Kore", "Kore (Clear)");
+
+    companion object {
+        fun fromName(raw: String?): LiveVoice {
+            return entries.firstOrNull { it.voiceName.equals(raw?.trim(), ignoreCase = true) } ?: FOLA
+        }
+    }
+}
+
+enum class LiveThinkingMode(val apiLevel: String, val title: String, val subtitle: String) {
+    LOW(
+        apiLevel = "LOW",
+        title = "Smart Hand (LOW)",
+        subtitle = "बोलते-बोलते मल्टी-स्टेप प्लानिंग + Non-Blocking टूल कॉल"
+    ),
+    MINIMAL(
+        apiLevel = "MINIMAL",
+        title = "Turbo (MINIMAL)",
+        subtitle = "सबसे कम लेटेंसी • तुरंत बोलकर जवाब व सिंगल एक्शन"
+    );
+
+    companion object {
+        fun fromName(raw: String?): LiveThinkingMode {
+            return entries.firstOrNull { it.apiLevel.equals(raw?.trim(), ignoreCase = true) } ?: LOW
+        }
+    }
+}
+
 sealed interface JarvisAction {
     data class OpenApp(val appQuery: String) : JarvisAction
     data class SetTorch(val enabled: Boolean) : JarvisAction

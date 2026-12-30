@@ -14,8 +14,12 @@ import com.imran.jarvis.core.ChatMessage
 import com.imran.jarvis.core.GeminiModel
 import com.imran.jarvis.core.JarvisAction
 import com.imran.jarvis.core.JarvisPrefs
+import com.imran.jarvis.core.LiveThinkingMode
+import com.imran.jarvis.core.LiveVoice
 import com.imran.jarvis.core.OrbState
 import com.imran.jarvis.core.PendingConfirmation
+import com.imran.jarvis.link.RemoteHandLinkManager
+import com.imran.jarvis.service.GeminiLiveSessionManager
 import com.imran.jarvis.service.JarvisAgentExecutor
 import com.imran.jarvis.service.JarvisPointerOverlay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,7 +28,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-enum class JarvisTab { ASSISTANT, CONTROL, BRAIN, SAFETY }
+enum class JarvisTab { ASSISTANT, LINK, CONTROL, BRAIN, SAFETY }
 
 data class JarvisUiState(
     val activeTab: JarvisTab = JarvisTab.ASSISTANT,
@@ -43,6 +47,12 @@ data class JarvisUiState(
     val actionLogs: List<ActionLogEntry> = emptyList(),
     val geminiApiKey: String = "",
     val selectedModel: GeminiModel = GeminiModel.HELIUM,
+    val liveVoice: LiveVoice = LiveVoice.FOLA,
+    val liveThinkingMode: LiveThinkingMode = LiveThinkingMode.LOW,
+    val isLiveContinuousVision: Boolean = false,
+    val bridgeUrl: String = "",
+    val bridgeRoom: String = "",
+    val bridgeToken: String = "",
     val isTestingApi: Boolean = false,
     val apiTestResult: String? = null,
     val isHindiVoice: Boolean = true,
@@ -63,6 +73,12 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
         JarvisUiState(
             geminiApiKey = prefs.getGeminiApiKey(),
             selectedModel = prefs.getSelectedModel(),
+            liveVoice = prefs.getLiveVoice(),
+            liveThinkingMode = prefs.getLiveThinkingMode(),
+            isLiveContinuousVision = prefs.isLiveContinuousVision(),
+            bridgeUrl = prefs.getBridgeUrl(),
+            bridgeRoom = prefs.getBridgeRoom(),
+            bridgeToken = prefs.getBridgeToken(),
             isHindiVoice = prefs.isHindiVoice(),
             isTtsEnabled = prefs.isTtsEnabled(),
             isVisionEnabled = prefs.isVisionEnabled(),
@@ -143,6 +159,55 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
         prefs.setSelectedModel(model)
         _state.update { it.copy(selectedModel = model, apiTestResult = null) }
         showToast("✓ मॉडल बदला गया: ${model.displayName}")
+    }
+
+    fun setLiveVoice(voice: LiveVoice) {
+        prefs.setLiveVoice(voice)
+        _state.update { it.copy(liveVoice = voice) }
+        showToast("✓ Live आवाज़: ${voice.label}")
+    }
+
+    fun setLiveThinkingMode(mode: LiveThinkingMode) {
+        prefs.setLiveThinkingMode(mode)
+        _state.update { it.copy(liveThinkingMode = mode) }
+        showToast("✓ Live मोड: ${mode.title}")
+    }
+
+    fun setLiveContinuousVision(enabled: Boolean) {
+        prefs.setLiveContinuousVision(enabled)
+        _state.update { it.copy(isLiveContinuousVision = enabled) }
+        showToast(if (enabled) "✓ Continuous स्क्रीन स्ट्रीम ON (1 FPS)" else "सिर्फ़ एक्शन/माँग पर स्क्रीन भेजी जाएगी")
+    }
+
+    fun startGeminiLiveCall() {
+        stopListening()
+        GeminiLiveSessionManager.startSession(getApplication())
+            .onFailure { err -> showToast(err.message ?: "Live कॉल शुरू नहीं हुई", true) }
+    }
+
+    fun stopGeminiLiveCall() {
+        GeminiLiveSessionManager.stopSession()
+    }
+
+    fun toggleLiveMute() {
+        GeminiLiveSessionManager.toggleMute()
+    }
+
+    fun pushLiveScreenNow() {
+        GeminiLiveSessionManager.pushScreenNow()
+        showToast("📸 स्क्रीन Gemini Live को भेजी गई")
+    }
+
+    fun connectRemoteBridge(url: String, room: String, token: String) {
+        _state.update { it.copy(bridgeUrl = url.trim(), bridgeRoom = room.trim().uppercase(), bridgeToken = token.trim()) }
+        RemoteHandLinkManager.connect(getApplication(), url, room, token)
+            .onFailure { err -> showToast(err.message ?: "Bridge कनेक्ट विफल", true) }
+            .onSuccess { showToast("Bridge से जुड़ रहा है...") }
+    }
+
+    fun disconnectRemoteBridge() {
+        RemoteHandLinkManager.disconnect()
+        showToast("रिमोट लिंक बंद कर दिया गया।")
     }
 
     fun setHindiVoice(enabled: Boolean) {
@@ -283,7 +348,11 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun submitCommand(rawText: String) {
-        JarvisAgentExecutor.submitCommand(getApplication(), rawText)
+        if (GeminiLiveSessionManager.isConnectedOrConnecting()) {
+            GeminiLiveSessionManager.sendLiveText(rawText)
+        } else {
+            JarvisAgentExecutor.submitCommand(getApplication(), rawText)
+        }
     }
 
     fun executeDirectAction(action: JarvisAction, label: String) {

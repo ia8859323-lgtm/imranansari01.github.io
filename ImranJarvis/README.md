@@ -1,32 +1,25 @@
-# Imran Jarvis AI — v3.0.0 (`ImranJarvis-v3.0.apk`)
+# Imran Jarvis AI — v4.0.0 (`ImranJarvis-v4.0.apk`)
 
-**Skydive-स्टाइल रियल-टाइम वॉइस + विज़ुअल Android AI एजेंट** — हैंड्स-फ्री लगातार सुनने (`Wake-Word: "जार्विस"`), **120Hz GPU पॉइंटर ऐरो & टारगेट बॉक्स**, **सुधारित Hybrid Smart Scroll / Multi-Window क्लिक**, और **लेटेस्ट Gemini Interactions API (`gemini-helium`)** के साथ।
+**Gemini with Real Hands** — अब **रियल-टाइम `gemini-live-1` वॉइस कॉल** + **ऑनलाइन Remote Hand Bridge (`GeminiHandBridge`)** के साथ! जैसे Gemini लाइव कॉल पर रियल टाइम में बात करता है, ठीक वैसे ही अब वह **बोलते-बोलते आपका फ़ोन देख और कंट्रोल** भी कर सकता है।
 
-## v3.0.0 में नए फ़ीचर्स और मुख्य बग-फ़िक्स
-- **Hands-Free लगातार लाइव सुनना (`JarvisOverlayService` + `JarvisWakeFilter`)**
-  - एक बार **`LIVE सुनना`** चालू करें — बार-बार माइक बटन दबाने की ज़रूरत नहीं।
-  - **स्मार्ट Wake-Word फ़िल्टर**: टीवी/कमरे की फ़ालतू बातें इग्नोर करता है और सिर्फ़ **"Jarvis" / "जार्विस"** सुनकर काम करता है (जवाब के बाद 15 सेकंड तक बिना "जार्विस" बोले लगातार बातचीत जारी रख सकते हैं!)।
-  - **वॉइस इंटरप्ट (Skydive-स्टाइल)**: कोई भी एक्शन चलते समय *"रुको"* / *"stop"* बोलें — तुरंत रुक जाएगा!
-  - TTS बोलते समय माइक अपने-आप म्यूट रहता है ताकि अपनी आवाज़ न सुने।
-- **स्क्रॉलिंग, क्लिकिंग, टाइपिंग और टच के सभी मुख्य बग-फ़िक्स (`JarvisAccessibilityService`)**
-  - **Awaited Gesture Callback**: हर टैप/स्वाइप अब Android के पूरे होने (`onCompleted`) का इंतज़ार करता है — कोई टच ड्रॉप या झूठा OK नहीं।
-  - **Hybrid Smart Scroll**: कर्व्ड Bezier मानव-जैसे स्वाइप + `ACTION_SCROLL_FORWARD/BACKWARD` फ़ॉलबैक (YouTube Shorts, Reels, कमेंट शीट, Chrome, Settings में मक्खन जैसा स्क्रॉल)।
-  - **Scored Social Click**: `"Like"` कभी `"Dislike"` पर नहीं दबेगा; हिंदी/अंग्रेज़ी समानार्थी शब्द + `ACTION_CLICK` → फिजिकल टैप फ़ॉलबैक।
-  - **Multi-Window Tree**: YouTube कमेंट शीट, पॉपअप और डायलॉग को भी पढ़ता है।
-  - **Smart Typing**: `ACTION_SET_TEXT` विफल होने पर Clipboard `ACTION_PASTE` फ़ॉलबैक।
-  - **Double-Tap, Long-Press, और Custom Swipe** सपोर्ट।
-- **120Hz GPU-Accelerated पॉइंटर ऐरो (`JarvisPointerOverlay`)**
-  - OnePlus 11 पंच-होल कटआउट-अलाइनमेंट (`shortEdges`) और बिना CPU लैग के 120 FPS सायन ग्लो + **टारगेट हाईलाइट बॉक्स** + **डबल-टैप रिपल** + **लॉन्ग-प्रेस रिंग**।
-- **लेटेस्ट Gemini Brain (`POST /v1/interactions`)**
-  - डिफ़ॉल्ट **`gemini-helium`** (`gemini-4-neon`, `gemini-3.5-flash-lite`, `gemini-4-carbon`) + **1-टैप `API टेस्ट करें` बटन** + स्पष्ट हिंदी HTTP त्रुटि संदेश।
-  - **Auto-Verify**: हर टैप/स्क्रॉल के बाद स्क्रीन बदली या नहीं यह जाँचकर खुद को ठीक करता है।
-- **सख्त सुरक्षा लॉक (`JarvisSafetyGuard`)**
-  - बैंकिंग/UPI/वॉलेट ऐप्स व पासवर्ड/PIN/OTP स्क्रीन पर ऑटो-क्लिक, टाइप और स्क्रीनशॉट-विज़न हमेशा ब्लॉक।
-  - **`Post / Send / Delete से पहले पूछें`** (डिफ़ॉल्ट ON)।
+## v4.0.0 में नए फ़ीचर्स
+1. **📞 रियल-टाइम Gemini Live कॉल (`gemini-live-1` • `BidiGenerateContent` `v1beta`)**
+   - **`Jarvis` टैब** या **फ़्लोटिंग Mini-HUD (`📞 CALL`)** से 1-टैप में लाइव कॉल शुरू करें — कोई PC या अलग सर्वर ज़रूरी नहीं!
+   - **16 kHz Live Mic + Hardware AEC/NS/AGC → 24 kHz Live Gemini Voice** (`Fola` डिफ़ॉल्ट, साथ में `Puck`, `Charon`, `Kore`!) — प्राकृतिक हिंदी/Hinglish बातचीत और तुरंत **Barge-in / Interruption**!
+   - **Live Screen Vision + Tool Calling**: हर एक्शन (`tap_element`, `tap_at`, `double_tap`, `long_press`, `scroll`, `swipe`, `type_text`, `open_app`, `navigate`, `device_control`) के बाद ऑटो-वेरिफ़ाई और नई स्क्रीन Gemini को भेजी जाती है ताकि वह खुद देखकर अगला स्टेप ले।
+   - **Smart Hand (`LOW` + `NON_BLOCKING`)** और **Turbo (`MINIMAL`)** दोनों मोड।
+2. **⇄ ऑनलाइन Remote Hand Link (`लिंक` टैब + `GeminiHandBridge`)**
+   - अपने फ़ोन को 6-अक्षर के **Room Code** से `GeminiHandBridge` Node.js रिले और ब्राउज़र **Live Console** से जोड़ें।
+   - PC/ब्राउज़र पर लाइव Gemini Live से बात करें या मिरर स्क्रीन पर सीधे क्लिक/स्वाइप करें — फ़ोन रियल टाइम में काम करेगा!
+3. **🔒 पहले जैसी सख्त सुरक्षा (`JarvisSafetyGuard`)**
+   - बैंकिंग / UPI / वॉलेट ऐप्स और पासवर्ड/PIN/OTP फ़ील्ड पर ऑटो-क्लिक, टाइप और स्क्रीनशॉट हमेशा ब्लॉक।
+   - `Post / Send / Delete` से पहले पुष्टि बटन (डिफ़ॉल्ट ON)।
 
-## OnePlus 11 सेटअप (3 स्टेप्स)
-1. `ImranJarvis-v3.0.apk` इंस्टॉल करके खोलें।
-2. **ऑटोमेशन** टैब में **Imran Jarvis Screen Operator (Accessibility)** चालू करें और **फ़्लोटिंग Mini-HUD** ON करें।
-3. **दिमाग** टैब में अपनी निजी **Gemini API Key** सेव करके **`API टेस्ट करें`** दबाएँ, फिर **Jarvis** टैब में **`LIVE सुनना`** ON करें — अब कहीं भी **"जार्विस..."** बोलकर फ़ोन चलाएँ!
+## महत्वपूर्ण नोट
+Google के Play Store वाले ऑफिशियल बंद Gemini ऐप में थर्ड-पार्टी Accessibility प्लगइन नहीं जोड़े जा सकते। इसलिए `ImranJarvis v4.0` Google के आधिकारिक **Gemini Live API (`gemini-live-1`)** का उपयोग करके बिल्कुल वही रियल-टाइम वॉइस अनुभव + रियल फ़ोन कंट्रोल देता है।
 
-*(यह प्रोजेक्ट OpenAI Skydive जैसे रियल-टाइम वॉइस + विज़ुअल कंप्यूटर-यूज़ कॉन्सेप्ट्स से प्रेरित होकर पूरी तरह से नया, सुरक्षित Android-नेटिव कोड है — इसमें किसी प्रोप्रायटरी कोड की कॉपी या हार्डकोडेड API Key नहीं है।)*
+## सेटअप (OnePlus 11)
+1. `ImranJarvis-v4.0.apk` इंस्टॉल करें।
+2. **ऑटो** टैब में **Screen Operator (Accessibility)** और **Mini-HUD** चालू करें।
+3. **दिमाग** टैब में अपनी निजी **Gemini API Key** सेव करें (वही Key Live कॉल में काम करेगी)।
+4. **Jarvis** टैब में **`Live कॉल चालू करें`** दबाएँ (या **लिंक** टैब में Remote Bridge से जोड़ें)!

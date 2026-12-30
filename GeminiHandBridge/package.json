@@ -1,0 +1,13 @@
+{
+  "name": "gemini-hand-bridge",
+  "version": "1.0.0",
+  "description": "Zero-dependency real-time WebSocket linking relay connecting Gemini Live (gemini-live-1) to ImranJarvis v4.0 Android hands",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test-bridge.js"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

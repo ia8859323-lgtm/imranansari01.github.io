@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="hi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Gemini Hand Bridge — Live Phone Console</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-orb" aria-hidden="true"></div>
+      <div>
+        <h1>Gemini Hand Bridge</h1>
+        <p class="subtitle">ImranJarvis v4.0 ↔ Real-Time <code>gemini-live-1</code> Phone Control</p>
+      </div>
+    </div>
+    <div class="status-group" role="status" aria-live="polite">
+      <span id="bridgeBadge" class="badge badge-off">Bridge: OFF</span>
+      <span id="phoneBadge" class="badge badge-off">Phone: 0</span>
+      <span id="geminiBadge" class="badge badge-off">Gemini: OFF</span>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="panel controls-panel" aria-labelledby="setup-heading">
+      <h2 id="setup-heading">1) फ़ोन से लिंक करें (Room Pair)</h2>
+      <div class="field-grid">
+        <div class="field">
+          <label for="roomInput">Room Code</label>
+          <div class="inline-row">
+            <input id="roomInput" type="text" value="IMRAN1" maxlength="16" autocomplete="off" spellcheck="false">
+            <button id="genRoomBtn" type="button" class="btn btn-secondary">नया कोड</button>
+          </div>
+        </div>
+        <div class="field">
+          <label for="bridgeTokenInput">Bridge Token (यदि सेट हो)</label>
+          <input id="bridgeTokenInput" type="password" placeholder="वैकल्पिक सुरक्षा टोकन" autocomplete="off">
+        </div>
+      </div>
+      <div class="button-row">
+        <button id="connectBridgeBtn" type="button" class="btn btn-emerald">⇄ Bridge जोड़ें</button>
+        <button id="disconnectBridgeBtn" type="button" class="btn btn-danger" disabled>डिस्कनेक्ट</button>
+      </div>
+
+      <hr class="divider">
+
+      <h2>2) Gemini Live (<code>gemini-live-1</code>)</h2>
+      <div id="serverKeyNote" class="hint-box" hidden>
+        ✓ Server पर सुरक्षित Ephemeral Token उपलब्ध है — यहाँ Key डालने की ज़रूरत नहीं।
+      </div>
+      <div class="field" id="apiKeyField">
+        <label for="apiKeyInput">Gemini API Key (सिर्फ़ sessionStorage में रहती है)</label>
+        <input id="apiKeyInput" type="password" placeholder="AIza..." autocomplete="off">
+      </div>
+      <div class="field-grid">
+        <div class="field">
+          <label for="voiceSelect">आवाज़ (Voice)</label>
+          <select id="voiceSelect">
+            <option value="Fola" selected>Fola (Default)</option>
+            <option value="Puck">Puck</option>
+            <option value="Charon">Charon</option>
+            <option value="Kore">Kore</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="modeSelect">Hand Mode</label>
+          <select id="modeSelect">
+            <option value="LOW" selected>Smart Hand (LOW)</option>
+            <option value="MINIMAL">Turbo (MINIMAL)</option>
+          </select>
+        </div>
+      </div>
+      <div class="button-row">
+        <button id="startLiveBtn" type="button" class="btn btn-purple">📞 Gemini Live कॉल शुरू करें</button>
+        <button id="stopLiveBtn" type="button" class="btn btn-danger" disabled>■ कॉल काटें</button>
+        <button id="muteMicBtn" type="button" class="btn btn-secondary" disabled>🎤 Mute</button>
+      </div>
+
+      <div class="field text-send-field">
+        <label for="textPromptInput">लाइव टेक्स्ट आदेश भेजें</label>
+        <div class="inline-row">
+          <input id="textPromptInput" type="text" placeholder="उदा: YouTube खोलो और नीचे स्क्रॉल करो...">
+          <button id="sendTextBtn" type="button" class="btn btn-cyan" disabled>भेजें</button>
+        </div>
+      </div>
+
+      <div class="hint-box note-honesty">
+        <strong>सुरक्षा:</strong> Google के Play Store वाले बंद Gemini ऐप में थर्ड-पार्टी Accessibility प्लग नहीं हो सकते; यह कंसोल आधिकारिक <code>gemini-live-1</code> Live API से जुड़ता है। बैंकिंग/UPI/PIN स्क्रीन फ़ोन पर हमेशा ब्लॉक रहती हैं।
+      </div>
+    </section>
+
+    <section class="panel phone-panel" aria-labelledby="screen-heading">
+      <div class="panel-header">
+        <h2 id="screen-heading">फ़ोन स्क्रीन मिरर &amp; Hand Pad</h2>
+        <div class="chip-row">
+          <span id="appNameChip" class="chip">Waiting...</span>
+          <button id="refreshScreenBtn" type="button" class="btn btn-xs btn-secondary" disabled>↻ स्क्रीन</button>
+          <button id="toggleStreamBtn" type="button" class="btn btn-xs btn-secondary" disabled>👁 1 FPS OFF</button>
+        </div>
+      </div>
+
+      <div class="phone-frame" id="phoneFrame">
+        <img id="phoneScreenImg" class="phone-screen" alt="Linked Android phone screen preview" hidden>
+        <div id="phonePlaceholder" class="phone-placeholder">
+          <p>फ़ोन के <strong>लिंक</strong> टैब में जाकर यही <strong>Room Code</strong> जोड़ें।</p>
+          <p class="small">स्क्रीन दिखने पर आप सीधे यहाँ क्लिक करके भी टैप भेज सकते हैं।</p>
+        </div>
+        <div id="protectedOverlay" class="protected-overlay" hidden>
+          <p>🔒 <strong>सुरक्षा लॉक सक्रिय</strong></p>
+          <p class="small">बैंकिंग / UPI / वॉलेट / पासवर्ड स्क्रीन मिरर और ऑटो-क्लिक से सुरक्षित है।</p>
+        </div>
+      </div>
+
+      <div class="quick-pad">
+        <button type="button" class="btn btn-secondary btn-xs" data-tool="scroll" data-args='{"direction":"down"}' disabled>↓ नीचे</button>
+        <button type="button" class="btn btn-secondary btn-xs" data-tool="scroll" data-args='{"direction":"up"}' disabled>↑ ऊपर</button>
+        <button type="button" class="btn btn-secondary btn-xs" data-tool="navigate" data-args='{"action":"BACK"}' disabled>← बैक</button>
+        <button type="button" class="btn btn-secondary btn-xs" data-tool="navigate" data-args='{"action":"HOME"}' disabled>⌂ होम</button>
+        <button type="button" class="btn btn-secondary btn-xs" data-tool="double_tap" data-args='{"x":500,"y":500,"label":"Heart"}' disabled>❤ 2x टैप</button>
+      </div>
+    </section>
+
+    <section class="panel log-panel" aria-labelledby="feed-heading">
+      <div class="panel-header">
+        <h2 id="feed-heading">लाइव बातचीत &amp; Hand एक्शन लॉग</h2>
+        <button id="clearLogBtn" type="button" class="btn btn-xs btn-secondary">साफ़ करें</button>
+      </div>
+      <div id="activityFeed" class="activity-feed" role="log" aria-live="polite"></div>
+    </section>
+  </main>
+
+  <script src="/app.js" type="module"></script>
+</body>
+</html>

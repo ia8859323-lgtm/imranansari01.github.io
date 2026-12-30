@@ -131,6 +131,36 @@ object JarvisAgentExecutor {
         }
     }
 
+    fun setOverlayHiddenForScreenshot(hide: Boolean) {
+        overlayVisibilityHook?.invoke(hide)
+    }
+
+    fun logExternalAction(label: String, ok: Boolean, detail: String) {
+        val entry = ActionLogEntry(
+            actionLabel = label,
+            success = ok,
+            detail = detail
+        )
+        _state.update {
+            it.copy(
+                actionLogs = (listOf(entry) + it.actionLogs).take(60),
+                statusText = detail
+            )
+        }
+    }
+
+    suspend fun awaitExternalConfirmation(prompt: String, summary: String): Boolean {
+        return awaitUserConfirmation(prompt, summary)
+    }
+
+    fun appendExternalMessage(fromUser: Boolean, text: String, tag: String) {
+        val clean = text.trim()
+        if (clean.isEmpty()) return
+        _state.update {
+            it.copy(messages = (it.messages + ChatMessage(fromUser = fromUser, text = clean, tag = tag)).takeLast(80))
+        }
+    }
+
     fun openFollowUpWindow() {
         lastFollowUpUntilMs = System.currentTimeMillis() + FOLLOW_UP_WINDOW_MS
     }

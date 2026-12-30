@@ -40,6 +40,8 @@ import com.imran.jarvis.core.JarvisAction
 import com.imran.jarvis.core.JarvisPrefs
 import com.imran.jarvis.core.JarvisWakeFilter
 import com.imran.jarvis.core.OrbState
+import com.imran.jarvis.link.RemoteHandLinkManager
+import com.imran.jarvis.link.RemoteLinkStatus
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -74,6 +76,7 @@ class JarvisOverlayService : Service() {
     private var statusTextView: TextView? = null
     private var planTextView: TextView? = null
     private var modelBadgeView: TextView? = null
+    private var liveCallBtnView: TextView? = null
     private var handsFreeBtnView: TextView? = null
     private var micButtonView: TextView? = null
     private var stopButtonView: TextView? = null
@@ -276,7 +279,11 @@ class JarvisOverlayService : Service() {
     }
 
     private fun updateBubbleAppearance(orbState: OrbState) {
+        val isGeminiLive = GeminiLiveSessionManager.isConnectedOrConnecting()
+        val isRemoteLinked = RemoteHandLinkManager.state.value.status == RemoteLinkStatus.CONNECTED
         val strokeColor = when {
+            isGeminiLive -> "#A855F7"
+            isRemoteLinked -> "#38BDF8"
             orbState == OrbState.THINKING -> "#F59E0B"
             orbState == OrbState.SPEAKING -> "#3B82F6"
             isHandsFreeActive || isOneShotListening -> "#10B981"
@@ -285,10 +292,15 @@ class JarvisOverlayService : Service() {
         bubbleView?.background = GradientDrawable().apply {
             shape = GradientDrawable.OVAL
             setColor(Color.parseColor("#EB061224"))
-            setStroke(dp(if (isHandsFreeActive) 3.2f else 2.4f), Color.parseColor(strokeColor))
+            setStroke(dp(if (isGeminiLive || isHandsFreeActive || isRemoteLinked) 3.2f else 2.4f), Color.parseColor(strokeColor))
         }
         bubbleLabelView?.setTextColor(Color.parseColor(strokeColor))
-        bubbleLabelView?.text = if (isHandsFreeActive) "●J" else "J"
+        bubbleLabelView?.text = when {
+            isGeminiLive -> "◉J"
+            isRemoteLinked -> "⇄J"
+            isHandsFreeActive -> "●J"
+            else -> "J"
+        }
     }
 
     private fun toggleHudExpanded() {
@@ -333,26 +345,36 @@ class JarvisOverlayService : Service() {
             gravity = Gravity.CENTER_VERTICAL
         }
         val title = TextView(this).apply {
-            text = "IMRAN JARVIS v3"
-            textSize = 11.5f
+            text = "JARVIS v4"
+            textSize = 11f
             setTextColor(Color.parseColor("#00E5FF"))
             paint.isFakeBoldText = true
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
-        val hfBtn = TextView(this).apply {
-            textSize = 9.5f
+        val liveBtn = TextView(this).apply {
+            text = "📞 CALL"
+            textSize = 9.2f
+            setTextColor(Color.parseColor("#E9D5FF"))
             paint.isFakeBoldText = true
-            setPadding(dp(8f), dp(3f), dp(8f), dp(3f))
+            background = roundedBg("#2E1065", "#A855F7", 6f, 1f)
+            setPadding(dp(7f), dp(3f), dp(7f), dp(3f))
+            setOnClickListener { toggleGeminiLiveCallFromHud() }
+        }
+        liveCallBtnView = liveBtn
+        val hfBtn = TextView(this).apply {
+            textSize = 9.2f
+            paint.isFakeBoldText = true
+            setPadding(dp(7f), dp(3f), dp(7f), dp(3f))
             setOnClickListener { enableHandsFree(!isHandsFreeActive) }
         }
         handsFreeBtnView = hfBtn
         val badge = TextView(this).apply {
             text = "HELIUM"
-            textSize = 9.2f
+            textSize = 8.8f
             setTextColor(Color.parseColor("#04101E"))
             paint.isFakeBoldText = true
             background = roundedBg("#10B981", "#10B981", 6f, 0f)
-            setPadding(dp(6f), dp(2f), dp(6f), dp(2f))
+            setPadding(dp(5f), dp(2f), dp(5f), dp(2f))
         }
         modelBadgeView = badge
         val openAppBtn = headerIconBtn("↗") {
@@ -366,12 +388,14 @@ class JarvisOverlayService : Service() {
         val collapseBtn = headerIconBtn("—") { collapseHud() }
 
         header.addView(title)
+        header.addView(liveBtn)
+        header.addView(spacerW(4f))
         header.addView(hfBtn)
-        header.addView(spacerW(5f))
+        header.addView(spacerW(4f))
         header.addView(badge)
-        header.addView(spacerW(5f))
+        header.addView(spacerW(4f))
         header.addView(openAppBtn)
-        header.addView(spacerW(5f))
+        header.addView(spacerW(4f))
         header.addView(collapseBtn)
         root.addView(header)
 
@@ -522,6 +546,40 @@ class JarvisOverlayService : Service() {
         }
     }
 
+    private fun toggleGeminiLiveCallFromHud() {
+        if (GeminiLiveSessionManager.isConnectedOrConnecting()) {
+            GeminiLiveSessionManager.stopSession()
+            updateLiveCallButton()
+            updateNotification()
+            return
+        }
+        // Release SpeechRecognizer mic cleanly before AudioRecord starts
+        if (isHandsFreeActive) {
+            enableHandsFree(false)
+        } else {
+            stopRecognizerCompletely()
+        }
+        val res = GeminiLiveSessionManager.startSession(this)
+        res.onFailure { err ->
+            JarvisAgentExecutor.updateOrbState(OrbState.IDLE, err.message ?: "Live कॉल शुरू नहीं हो सकी")
+        }
+        updateLiveCallButton()
+        updateNotification()
+    }
+
+    private fun updateLiveCallButton() {
+        val active = GeminiLiveSessionManager.isConnectedOrConnecting()
+        liveCallBtnView?.apply {
+            text = if (active) "■ END" else "📞 CALL"
+            setTextColor(Color.parseColor(if (active) "#FFFFFF" else "#E9D5FF"))
+            background = if (active) {
+                roundedBg("#E11D48", "#FB7185", 6f, 1f)
+            } else {
+                roundedBg("#2E1065", "#A855F7", 6f, 1f)
+            }
+        }
+    }
+
     private fun refreshModelBadge() {
         val prefs = JarvisPrefs(this)
         val hasKey = prefs.getGeminiApiKey().isNotBlank()
@@ -543,7 +601,11 @@ class JarvisOverlayService : Service() {
         commandInputView?.setText("")
         hideKeyboardAndReleaseFocus()
         if (txt.isNotEmpty()) {
-            JarvisAgentExecutor.submitCommand(this, txt)
+            if (GeminiLiveSessionManager.isConnectedOrConnecting()) {
+                GeminiLiveSessionManager.sendLiveText(txt)
+            } else {
+                JarvisAgentExecutor.submitCommand(this, txt)
+            }
         }
     }
 
@@ -805,7 +867,24 @@ class JarvisOverlayService : Service() {
                     confirmCardView?.visibility = View.GONE
                 }
                 updateBubbleAppearance(st.orbState)
+                updateLiveCallButton()
                 refreshModelBadge()
+            }
+        }
+        serviceScope.launch {
+            GeminiLiveSessionManager.state.collect { live ->
+                if (live.connection != LiveConnectionState.DISCONNECTED) {
+                    statusTextView?.text = live.statusLabel
+                }
+                updateLiveCallButton()
+                updateBubbleAppearance(JarvisAgentExecutor.state.value.orbState)
+                updateNotification()
+            }
+        }
+        serviceScope.launch {
+            RemoteHandLinkManager.state.collect {
+                updateBubbleAppearance(JarvisAgentExecutor.state.value.orbState)
+                updateNotification()
             }
         }
     }
@@ -891,14 +970,23 @@ class JarvisOverlayService : Service() {
             Intent(this, JarvisOverlayService::class.java).apply { action = ACTION_STOP },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val text = if (isHandsFreeActive) {
-            "LIVE सुन रहा है — 'जार्विस' बोलकर कोई भी आदेश दें"
-        } else {
-            "बबल दबाकर YouTube या किसी भी ऐप पर सीधे बोलें"
+        val isLiveCall = GeminiLiveSessionManager.isConnectedOrConnecting()
+        val isRemote = RemoteHandLinkManager.state.value.status == RemoteLinkStatus.CONNECTED
+        val title = when {
+            isLiveCall -> "Imran Jarvis v4.0 • GEMINI LIVE CALL"
+            isRemote -> "Imran Jarvis v4.0 • REMOTE HAND LINK"
+            isHandsFreeActive -> "Imran Jarvis v4.0 • LIVE MIC"
+            else -> "Imran Jarvis v4.0 Active"
+        }
+        val text = when {
+            isLiveCall -> "रियल-टाइम Gemini Live कॉल चालू है — सीधे बात करें!"
+            isRemote -> "ऑनलाइन Bridge से जुड़ा हुआ है (Room: ${RemoteHandLinkManager.state.value.roomCode})"
+            isHandsFreeActive -> "LIVE सुन रहा है — 'जार्विस' बोलकर कोई भी आदेश दें"
+            else -> "बबल दबाकर लाइव कॉल या किसी भी ऐप पर सीधे बोलें"
         }
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
-            .setContentTitle(if (isHandsFreeActive) "Imran Jarvis v3.0 • LIVE MIC" else "Imran Jarvis v3.0 Active")
+            .setContentTitle(title)
             .setContentText(text)
             .setContentIntent(openIntent)
             .setOngoing(true)

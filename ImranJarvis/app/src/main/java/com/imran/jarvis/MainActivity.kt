@@ -35,6 +35,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Psychology
 import androidx.compose.material.icons.rounded.Shield
@@ -63,13 +64,18 @@ import androidx.compose.ui.unit.sp
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import com.imran.jarvis.core.OrbState
+import com.imran.jarvis.link.RemoteHandLinkManager
+import com.imran.jarvis.link.RemoteLinkStatus
+import com.imran.jarvis.service.GeminiLiveSessionManager
 import com.imran.jarvis.service.JarvisAccessibilityService
 import com.imran.jarvis.service.JarvisOverlayService
+import com.imran.jarvis.service.LiveConnectionState
 import com.imran.jarvis.ui.JarvisTab
 import com.imran.jarvis.ui.JarvisViewModel
 import com.imran.jarvis.ui.screens.AssistantTab
 import com.imran.jarvis.ui.screens.BrainTab
 import com.imran.jarvis.ui.screens.ControlTab
+import com.imran.jarvis.ui.screens.LinkTab
 import com.imran.jarvis.ui.screens.SafetyTab
 import com.imran.jarvis.ui.theme.AlertRose
 import com.imran.jarvis.ui.theme.ArcBlue
@@ -123,6 +129,8 @@ private fun JarvisApp(viewModel: JarvisViewModel) {
     val isA11yOn by JarvisAccessibilityService.isConnected.collectAsState()
     val isOverlayOn by JarvisOverlayService.isRunning.collectAsState()
     val isHandsFreeLive by JarvisOverlayService.isHandsFree.collectAsState()
+    val liveCall by GeminiLiveSessionManager.state.collectAsState()
+    val remoteLink by RemoteHandLinkManager.state.collectAsState()
     val context = LocalContext.current
     val activity = context as? Activity
     val snackbarHostState = remember { SnackbarHostState() }
@@ -132,6 +140,33 @@ private fun JarvisApp(viewModel: JarvisViewModel) {
             snackbarHostState.showSnackbar(msg)
             viewModel.clearToast()
         }
+    }
+
+    fun toggleGeminiLiveCall() {
+        val active = liveCall.connection == LiveConnectionState.CONNECTING ||
+            liveCall.connection == LiveConnectionState.READY ||
+            liveCall.connection == LiveConnectionState.ACTIVE_TOOL
+        if (active) {
+            viewModel.stopGeminiLiveCall()
+            return
+        }
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            if (activity != null) {
+                ActivityCompat.requestPermissions(activity, arrayOf(Manifest.permission.RECORD_AUDIO), 304)
+            }
+            viewModel.showToast("Gemini Live कॉल के लिए माइक अनुमति दें और दोबारा दबाएँ।", true)
+            return
+        }
+        // Release hands-free SpeechRecognizer before starting full-duplex AudioRecord
+        if (isHandsFreeLive) {
+            viewModel.syncHandsFreePref(false)
+            if (isOverlayOn) {
+                context.startService(
+                    Intent(context, JarvisOverlayService::class.java).apply { action = JarvisOverlayService.ACTION_HANDS_FREE_OFF }
+                )
+            }
+        }
+        viewModel.startGeminiLiveCall()
     }
 
     fun toggleMic() {
@@ -207,6 +242,9 @@ private fun JarvisApp(viewModel: JarvisViewModel) {
         ) {
             ActivityCompat.requestPermissions(activity, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 302)
         }
+        if (GeminiLiveSessionManager.isConnectedOrConnecting()) {
+            viewModel.stopGeminiLiveCall()
+        }
         viewModel.syncHandsFreePref(true)
         ContextCompat.startForegroundService(
             context,
@@ -241,9 +279,18 @@ private fun JarvisApp(viewModel: JarvisViewModel) {
                         Spacer(modifier = Modifier.width(8.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text("IMRAN JARVIS AI", color = TextHi, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
+                            val sub = when {
+                                liveCall.connection == LiveConnectionState.READY || liveCall.connection == LiveConnectionState.ACTIVE_TOOL ->
+                                    "v${BuildConfig.VERSION_NAME} • ● GEMINI LIVE HAND ON"
+                                remoteLink.status == RemoteLinkStatus.CONNECTED ->
+                                    "v${BuildConfig.VERSION_NAME} • ⇄ BRIDGE LINKED (${remoteLink.roomCode})"
+                                isHandsFreeLive -> "v${BuildConfig.VERSION_NAME} • LIVE MIC ON"
+                                isA11yOn -> "v${BuildConfig.VERSION_NAME} • Screen Vision ON"
+                                else -> "v${BuildConfig.VERSION_NAME} • Basic Control"
+                            }
                             Text(
-                                text = "v${BuildConfig.VERSION_NAME} • ${if (isHandsFreeLive) "LIVE MIC ON" else if (isA11yOn) "Screen Vision ON" else "Basic Control"}",
-                                color = if (isHandsFreeLive || isA11yOn) OkEmerald else ArcBlue,
+                                text = sub,
+                                color = if (isHandsFreeLive || isA11yOn || remoteLink.status == RemoteLinkStatus.CONNECTED || liveCall.connection == LiveConnectionState.READY) OkEmerald else ArcBlue,
                                 fontSize = 10.sp
                             )
                         }
@@ -252,7 +299,8 @@ private fun JarvisApp(viewModel: JarvisViewModel) {
                             color = (if (state.geminiApiKey.isNotBlank()) OkEmerald else ArcCyan).copy(alpha = 0.14f)
                         ) {
                             Text(
-                                text = if (state.geminiApiKey.isNotBlank()) state.selectedModel.shortBadge else "OFFLINE",
+                                text = if (liveCall.connection == LiveConnectionState.READY || liveCall.connection == LiveConnectionState.ACTIVE_TOOL) "LIVE-1"
+                                else if (state.geminiApiKey.isNotBlank()) state.selectedModel.shortBadge else "OFFLINE",
                                 color = if (state.geminiApiKey.isNotBlank()) OkEmerald else ArcCyan,
                                 fontSize = 9.sp,
                                 fontWeight = FontWeight.ExtraBold,
@@ -268,7 +316,8 @@ private fun JarvisApp(viewModel: JarvisViewModel) {
             NavigationBar(containerColor = PanelDark) {
                 val items = listOf(
                     Triple(JarvisTab.ASSISTANT, "Jarvis", Icons.Rounded.Mic),
-                    Triple(JarvisTab.CONTROL, "ऑटोमेशन", Icons.Rounded.Tune),
+                    Triple(JarvisTab.LINK, "लिंक", Icons.Rounded.Link),
+                    Triple(JarvisTab.CONTROL, "ऑटो", Icons.Rounded.Tune),
                     Triple(JarvisTab.BRAIN, "दिमाग", Icons.Rounded.Psychology),
                     Triple(JarvisTab.SAFETY, "सुरक्षा", Icons.Rounded.Shield)
                 )
@@ -276,8 +325,8 @@ private fun JarvisApp(viewModel: JarvisViewModel) {
                     NavigationBarItem(
                         selected = state.activeTab == tab,
                         onClick = { viewModel.selectTab(tab) },
-                        icon = { Icon(icon, contentDescription = label, modifier = Modifier.size(21.dp)) },
-                        label = { Text(label, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) },
+                        icon = { Icon(icon, contentDescription = label, modifier = Modifier.size(20.dp)) },
+                        label = { Text(label, fontSize = 9.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) },
                         colors = NavigationBarItemDefaults.colors(
                             selectedIconColor = SpaceBg,
                             selectedTextColor = ArcCyan,
@@ -305,12 +354,28 @@ private fun JarvisApp(viewModel: JarvisViewModel) {
                 when (tab) {
                     JarvisTab.ASSISTANT -> AssistantTab(
                         state = state,
+                        liveCall = liveCall,
                         isHandsFreeLive = isHandsFreeLive,
+                        onToggleLiveCall = { toggleGeminiLiveCall() },
+                        onToggleLiveMute = { viewModel.toggleLiveMute() },
+                        onPushLiveScreen = { viewModel.pushLiveScreenNow() },
                         onToggleHandsFree = { toggleHandsFree(it) },
                         onMicToggle = { toggleMic() },
                         onSendText = { viewModel.submitCommand(it) },
                         onCancelTask = { viewModel.cancelActiveTask() },
                         onConfirmDecision = { viewModel.respondConfirmation(it) }
+                    )
+                    JarvisTab.LINK -> LinkTab(
+                        state = state,
+                        liveCall = liveCall,
+                        remoteLink = remoteLink,
+                        isAccessibilityOn = isA11yOn,
+                        onToggleLiveCall = { toggleGeminiLiveCall() },
+                        onConnectBridge = { url, room, token -> viewModel.connectRemoteBridge(url, room, token) },
+                        onDisconnectBridge = { viewModel.disconnectRemoteBridge() },
+                        onOpenAccessibility = {
+                            context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        }
                     )
                     JarvisTab.CONTROL -> ControlTab(
                         state = state,
@@ -330,6 +395,9 @@ private fun JarvisApp(viewModel: JarvisViewModel) {
                         onSaveKey = { viewModel.saveGeminiKey(it) },
                         onTestApi = { viewModel.testGeminiConnection() },
                         onSelectModel = { viewModel.setSelectedModel(it) },
+                        onSelectLiveVoice = { viewModel.setLiveVoice(it) },
+                        onSelectLiveThinking = { viewModel.setLiveThinkingMode(it) },
+                        onSetLiveContinuousVision = { viewModel.setLiveContinuousVision(it) },
                         onSetWakeWord = { viewModel.setWakeWordRequired(it) },
                         onSetHindi = { viewModel.setHindiVoice(it) },
                         onSetTts = { viewModel.setTtsEnabled(it) },

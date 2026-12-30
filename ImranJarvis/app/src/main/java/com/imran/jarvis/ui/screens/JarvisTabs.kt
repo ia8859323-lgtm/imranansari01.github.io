@@ -31,14 +31,19 @@ import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.Brightness6
+import androidx.compose.material.icons.rounded.Call
+import androidx.compose.material.icons.rounded.CallEnd
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FlashlightOn
 import androidx.compose.material.icons.rounded.Hearing
 import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material.icons.rounded.LinkOff
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.MicOff
 import androidx.compose.material.icons.rounded.NearMe
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Psychology
@@ -87,8 +92,14 @@ import com.imran.jarvis.core.GeminiModel
 import com.imran.jarvis.core.GlobalNavAction
 import com.imran.jarvis.core.JarvisAction
 import com.imran.jarvis.core.JarvisSafetyGuard
+import com.imran.jarvis.core.LiveThinkingMode
+import com.imran.jarvis.core.LiveVoice
 import com.imran.jarvis.core.OrbState
 import com.imran.jarvis.core.SettingTarget
+import com.imran.jarvis.link.RemoteLinkState
+import com.imran.jarvis.link.RemoteLinkStatus
+import com.imran.jarvis.service.LiveCallState
+import com.imran.jarvis.service.LiveConnectionState
 import com.imran.jarvis.ui.JarvisUiState
 import com.imran.jarvis.ui.theme.AlertRose
 import com.imran.jarvis.ui.theme.ArcBlue
@@ -108,7 +119,11 @@ import java.util.Locale
 @Composable
 fun AssistantTab(
     state: JarvisUiState,
+    liveCall: LiveCallState,
     isHandsFreeLive: Boolean,
+    onToggleLiveCall: () -> Unit,
+    onToggleLiveMute: () -> Unit,
+    onPushLiveScreen: () -> Unit,
     onToggleHandsFree: (Boolean) -> Unit,
     onMicToggle: () -> Unit,
     onSendText: (String) -> Unit,
@@ -116,8 +131,110 @@ fun AssistantTab(
     onConfirmDecision: (Boolean) -> Unit
 ) {
     var input by remember { mutableStateOf("") }
+    val isLiveCallActive = liveCall.connection == LiveConnectionState.CONNECTING ||
+        liveCall.connection == LiveConnectionState.READY ||
+        liveCall.connection == LiveConnectionState.ACTIVE_TOOL
+    val livePurple = Color(0xFFA855F7)
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        // Real-Time Gemini Live ("Gemini with Hands") Hero Call Card
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(18.dp),
+            colors = CardDefaults.cardColors(
+                containerColor = if (isLiveCallActive) livePurple.copy(alpha = 0.16f) else CardSlate
+            ),
+            border = BorderStroke(1.4.dp, if (isLiveCallActive) livePurple else livePurple.copy(alpha = 0.55f))
+        ) {
+            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = if (isLiveCallActive) "● GEMINI LIVE HAND चालू" else "📞 Gemini Live कॉल (Real-Time Hand)",
+                            color = if (isLiveCallActive) Color(0xFFE9D5FF) else TextHi,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                        Text(
+                            text = "gemini-live-1 • ${state.liveVoice.voiceName} • ${state.liveThinkingMode.apiLevel} • सीधे बोलकर फ़ोन चलाएँ",
+                            color = TextMid,
+                            fontSize = 10.sp
+                        )
+                    }
+                    Surface(shape = RoundedCornerShape(8.dp), color = livePurple.copy(alpha = 0.2f)) {
+                        Text(
+                            text = "LIVE",
+                            color = Color(0xFFD8B4FE),
+                            fontSize = 9.sp,
+                            fontFamily = FontFamily.Monospace,
+                            fontWeight = FontWeight.ExtraBold,
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                        )
+                    }
+                }
+                Text(liveCall.statusLabel, color = if (liveCall.connection == LiveConnectionState.ERROR) AlertRose else TextHi, fontSize = 11.sp)
+                if (liveCall.liveUserText.isNotBlank()) {
+                    Text("आप: \"${liveCall.liveUserText}\"", color = ArcBlue, fontSize = 11.sp)
+                }
+                if (liveCall.liveModelText.isNotBlank()) {
+                    Text("Gemini: ${liveCall.liveModelText}", color = OkEmerald, fontSize = 11.sp)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    Button(
+                        onClick = onToggleLiveCall,
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (isLiveCallActive) AlertRose else livePurple,
+                            contentColor = Color.White
+                        )
+                    ) {
+                        Icon(
+                            if (isLiveCallActive) Icons.Rounded.CallEnd else Icons.Rounded.Call,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            if (isLiveCallActive) "कॉल काटें" else "Live कॉल चालू करें",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    if (isLiveCallActive) {
+                        OutlinedButton(
+                            onClick = onToggleLiveMute,
+                            shape = RoundedCornerShape(10.dp),
+                            border = BorderStroke(1.dp, if (liveCall.isMuted) WarnAmber else OkEmerald)
+                        ) {
+                            Icon(
+                                if (liveCall.isMuted) Icons.Rounded.MicOff else Icons.Rounded.Mic,
+                                contentDescription = "Mute",
+                                tint = if (liveCall.isMuted) WarnAmber else OkEmerald,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                        OutlinedButton(
+                            onClick = onPushLiveScreen,
+                            shape = RoundedCornerShape(10.dp),
+                            border = BorderStroke(1.dp, ArcCyan)
+                        ) {
+                            Icon(
+                                Icons.Rounded.RemoveRedEye,
+                                contentDescription = "Send Screen",
+                                tint = ArcCyan,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
         // Hands-Free Always-Listen Hero Toggle Card
         Card(
             modifier = Modifier.fillMaxWidth(),
@@ -142,13 +259,13 @@ fun AssistantTab(
                     Spacer(modifier = Modifier.width(8.dp))
                     Column {
                         Text(
-                            text = if (isHandsFreeLive) "● LIVE सुन रहा हूँ (Hands-Free)" else "लगातार लाइव सुनें (1-बार चालू करें)",
+                            text = if (isHandsFreeLive) "● LIVE सुन रहा हूँ (Wake-Word)" else "Wake-Word सुनें (\"जार्विस\")",
                             color = if (isHandsFreeLive) OkEmerald else TextHi,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = if (state.isWakeWordRequired) "बार-बार दबाने की ज़रूरत नहीं — सिर्फ़ \"जार्विस\" बोलें" else "बिना Wake-Word के हर कमांड तुरंत चलेगा",
+                            text = if (state.isWakeWordRequired) "बिना कॉल के बैकग्राउंड में \"जार्विस\" बोलें" else "बिना Wake-Word के हर कमांड तुरंत चलेगा",
                             color = TextMid,
                             fontSize = 10.sp
                         )
@@ -485,7 +602,7 @@ fun ControlTab(
                     )
                 }
                 Text(
-                    text = "v3.0 में Hybrid Smart Scroll, Multi-Window क्लिक, Clipboard टाइपिंग फ़ॉलबैक और GestureResultCallback सत्यापन जोड़ा गया है।",
+                    text = "v4.0 में रियल-टाइम Gemini Live (gemini-live-1) कॉल, ऑनलाइन Remote Bridge लिंक, Hybrid Smart Scroll और Multi-Window क्लिक शामिल हैं।",
                     color = TextMid,
                     fontSize = 11.sp
                 )
@@ -675,11 +792,228 @@ private fun QuickTile(
 }
 
 @Composable
+fun LinkTab(
+    state: JarvisUiState,
+    liveCall: LiveCallState,
+    remoteLink: RemoteLinkState,
+    isAccessibilityOn: Boolean,
+    onToggleLiveCall: () -> Unit,
+    onConnectBridge: (String, String, String) -> Unit,
+    onDisconnectBridge: () -> Unit,
+    onOpenAccessibility: () -> Unit
+) {
+    var urlDraft by remember(state.bridgeUrl) { mutableStateOf(state.bridgeUrl) }
+    var roomDraft by remember(state.bridgeRoom) { mutableStateOf(state.bridgeRoom.ifBlank { "IMRAN1" }) }
+    var tokenDraft by remember(state.bridgeToken) { mutableStateOf(state.bridgeToken) }
+    var showToken by remember { mutableStateOf(false) }
+
+    val isLiveCallActive = liveCall.connection == LiveConnectionState.CONNECTING ||
+        liveCall.connection == LiveConnectionState.READY ||
+        liveCall.connection == LiveConnectionState.ACTIVE_TOOL
+    val isBridgeActive = remoteLink.status == RemoteLinkStatus.CONNECTED ||
+        remoteLink.status == RemoteLinkStatus.CONNECTING
+    val livePurple = Color(0xFFA855F7)
+
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        // Mode 1: Direct On-Phone Gemini Live Hand
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(18.dp),
+            colors = CardDefaults.cardColors(containerColor = livePurple.copy(alpha = 0.12f)),
+            border = BorderStroke(1.2.dp, livePurple.copy(alpha = 0.65f))
+        ) {
+            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("1) सीधा ऑनलाइन लिंक (बिना PC / Server)", color = Color(0xFFE9D5FF), fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
+                Text(
+                    text = "आपका फ़ोन सीधे Google के `gemini-live-1` Live WebSocket से जुड़ता है। कोई अतिरिक्त सर्वर नहीं — बस अपनी Gemini API Key से रियल-टाइम आवाज़ और फ़ोन-हैंड कंट्रोल चालू करें।",
+                    color = TextHi,
+                    fontSize = 11.sp
+                )
+                if (!isAccessibilityOn) {
+                    OutlinedButton(
+                        onClick = onOpenAccessibility,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, WarnAmber)
+                    ) {
+                        Text("⚠️ पहले Accessibility (Hand) चालू करें", color = WarnAmber, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+                Button(
+                    onClick = onToggleLiveCall,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (isLiveCallActive) AlertRose else livePurple,
+                        contentColor = Color.White
+                    )
+                ) {
+                    Icon(if (isLiveCallActive) Icons.Rounded.CallEnd else Icons.Rounded.Call, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(if (isLiveCallActive) "Gemini Live कॉल रोकें" else "सीधे Gemini Live से हाथ जोड़ें", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                }
+            }
+        }
+
+        // Mode 2: Online Remote Bridge (PC / Browser <-> Phone Hand)
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(18.dp),
+            colors = CardDefaults.cardColors(containerColor = CardSlate),
+            border = BorderStroke(1.2.dp, if (remoteLink.status == RemoteLinkStatus.CONNECTED) OkEmerald else BorderCyan)
+        ) {
+            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            if (isBridgeActive) Icons.Rounded.Link else Icons.Rounded.LinkOff,
+                            contentDescription = null,
+                            tint = if (remoteLink.status == RemoteLinkStatus.CONNECTED) OkEmerald else ArcCyan,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("2) Remote Bridge लिंक (PC/Web ↔ फ़ोन)", color = TextHi, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+                Text(
+                    text = remoteLink.statusText,
+                    color = when (remoteLink.status) {
+                        RemoteLinkStatus.CONNECTED -> OkEmerald
+                        RemoteLinkStatus.ERROR -> AlertRose
+                        else -> ArcBlue
+                    },
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+                if (remoteLink.status == RemoteLinkStatus.CONNECTED) {
+                    Text(
+                        text = "Room: ${remoteLink.roomCode} • कंट्रोलर: ${remoteLink.controllerCount} • कमांड: ${remoteLink.commandsHandled}" +
+                            (if (remoteLink.isStreamingScreen) " • 👁 Live Screen ON" else ""),
+                        color = TextMid,
+                        fontSize = 10.sp,
+                        fontFamily = FontFamily.Monospace
+                    )
+                }
+                OutlinedTextField(
+                    value = urlDraft,
+                    onValueChange = { urlDraft = it },
+                    label = { Text("Bridge URL (ws://192.168.1.5:8787 या wss://...)", color = TextMid, fontSize = 10.5.sp) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = PanelDark,
+                        unfocusedContainerColor = PanelDark,
+                        focusedBorderColor = ArcCyan,
+                        unfocusedBorderColor = BorderCyan,
+                        focusedTextColor = TextHi,
+                        unfocusedTextColor = TextHi
+                    )
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(
+                        value = roomDraft,
+                        onValueChange = { roomDraft = it.uppercase().take(12) },
+                        label = { Text("Room Code", color = TextMid, fontSize = 10.5.sp) },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = PanelDark,
+                            unfocusedContainerColor = PanelDark,
+                            focusedBorderColor = ArcCyan,
+                            unfocusedBorderColor = BorderCyan,
+                            focusedTextColor = TextHi,
+                            unfocusedTextColor = TextHi
+                        )
+                    )
+                    OutlinedButton(
+                        onClick = {
+                            val chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+                            roomDraft = (1..6).map { chars.random() }.joinToString("")
+                        },
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, ArcBlue)
+                    ) {
+                        Text("नया कोड", color = ArcBlue, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+                OutlinedTextField(
+                    value = tokenDraft,
+                    onValueChange = { tokenDraft = it },
+                    label = { Text("Bridge Token (वैकल्पिक — सुरक्षा हेतु)", color = TextMid, fontSize = 10.5.sp) },
+                    singleLine = true,
+                    visualTransformation = if (showToken) VisualTransformation.None else PasswordVisualTransformation(),
+                    trailingIcon = {
+                        IconButton(onClick = { showToken = !showToken }) {
+                            Icon(if (showToken) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility, contentDescription = null, tint = TextMid)
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = PanelDark,
+                        unfocusedContainerColor = PanelDark,
+                        focusedBorderColor = ArcCyan,
+                        unfocusedBorderColor = BorderCyan,
+                        focusedTextColor = TextHi,
+                        unfocusedTextColor = TextHi
+                    )
+                )
+                Button(
+                    onClick = {
+                        if (isBridgeActive) onDisconnectBridge()
+                        else onConnectBridge(urlDraft, roomDraft, tokenDraft)
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (isBridgeActive) AlertRose else OkEmerald,
+                        contentColor = if (isBridgeActive) Color.White else SpaceBg
+                    )
+                ) {
+                    Text(if (isBridgeActive) "✕ लिंक डिस्कनेक्ट करें" else "⇄ फ़ोन को Bridge से जोड़ें", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                }
+            }
+        }
+
+        // Honest technical note card
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(14.dp),
+            colors = CardDefaults.cardColors(containerColor = PanelDark),
+            border = BorderStroke(1.dp, BorderCyan)
+        ) {
+            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("ℹ️ तकनीकी जानकारी", color = ArcCyan, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    text = "Google के ऑफिशियल बंद Gemini ऐप (Play Store) में बाहरी Accessibility टूल प्लग नहीं किए जा सकते। इसलिए यह सिस्टम आधिकारिक Gemini Live API (gemini-live-1) का उपयोग करके बिल्कुल वही रियल-टाइम बातचीत + फ़ोन कंट्रोल देता है।",
+                    color = TextMid,
+                    fontSize = 10.5.sp
+                )
+                Text(
+                    text = "ऑनलाइन सुरक्षा: इंटरनेट पर उपयोग करते समय हमेशा wss:// वाला URL और Bridge Token इस्तेमाल करें। बैंकिंग/UPI/पासवर्ड स्क्रीन हमेशा ब्लॉक रहती हैं।",
+                    color = TextMid,
+                    fontSize = 10.sp
+                )
+            }
+        }
+    }
+}
+
+@Composable
 fun BrainTab(
     state: JarvisUiState,
     onSaveKey: (String) -> Unit,
     onTestApi: () -> Unit,
     onSelectModel: (GeminiModel) -> Unit,
+    onSelectLiveVoice: (LiveVoice) -> Unit,
+    onSelectLiveThinking: (LiveThinkingMode) -> Unit,
+    onSetLiveContinuousVision: (Boolean) -> Unit,
     onSetWakeWord: (Boolean) -> Unit,
     onSetHindi: (Boolean) -> Unit,
     onSetTts: (Boolean) -> Unit,
@@ -825,6 +1159,66 @@ fun BrainTab(
                         }
                     }
                 }
+            }
+        }
+
+        // Gemini Live Real-Time Voice & Hand Mode Settings
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = CardSlate),
+            border = BorderStroke(1.dp, Color(0xFFA855F7).copy(alpha = 0.55f))
+        ) {
+            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Gemini Live कॉल सेटिंग्स (gemini-live-1)", color = Color(0xFFD8B4FE), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    LiveVoice.entries.forEach { voice ->
+                        val sel = voice == state.liveVoice
+                        Surface(
+                            modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable { onSelectLiveVoice(voice) },
+                            shape = RoundedCornerShape(10.dp),
+                            color = if (sel) Color(0xFFA855F7).copy(alpha = 0.25f) else PanelDark,
+                            border = BorderStroke(1.dp, if (sel) Color(0xFFA855F7) else BorderCyan)
+                        ) {
+                            Text(
+                                text = (if (sel) "✓ " else "") + voice.voiceName,
+                                color = if (sel) Color(0xFFE9D5FF) else TextMid,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
+                            )
+                        }
+                    }
+                }
+                LiveThinkingMode.entries.forEach { mode ->
+                    val sel = mode == state.liveThinkingMode
+                    Surface(
+                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { onSelectLiveThinking(mode) },
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (sel) Color(0xFFA855F7).copy(alpha = 0.16f) else PanelDark,
+                        border = BorderStroke(1.dp, if (sel) Color(0xFFA855F7) else BorderCyan)
+                    ) {
+                        Column(modifier = Modifier.padding(10.dp)) {
+                            Text(
+                                text = (if (sel) "✓ " else "") + mode.title,
+                                color = if (sel) Color(0xFFE9D5FF) else TextHi,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(mode.subtitle, color = TextMid, fontSize = 10.sp)
+                        }
+                    }
+                }
+                ToggleRow(
+                    title = "Continuous लाइव स्क्रीन (1 FPS)",
+                    subtitle = "चालू होने पर कॉल के दौरान हर 1.5s पर स्क्रीन भेजी जाएगी (बंद रखने पर हर एक्शन के बाद)",
+                    checked = state.isLiveContinuousVision,
+                    accent = Color(0xFFA855F7),
+                    onCheckedChange = onSetLiveContinuousVision
+                )
             }
         }
 
