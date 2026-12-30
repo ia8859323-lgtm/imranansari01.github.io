@@ -1,17 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.imran.mitra"
-    android:versionCode="1"
-    android:versionName="1.0.0">
-
-    <uses-sdk
-        android:minSdkVersion="26"
-        android:targetSdkVersion="35" />
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Needed solely to download local .gguf models inside the app; inference is 100% offline -->
+    <uses-permission android:name="android.permission.INTERNET" />
 
-    <!-- Android 11+ visibility so SpeechRecognizer & TextToSpeech services work reliably -->
     <queries>
         <intent>
             <action android:name="android.speech.RecognitionService" />
@@ -27,7 +21,9 @@
         android:roundIcon="@mipmap/ic_launcher"
         android:theme="@style/AppTheme"
         android:hardwareAccelerated="true"
+        android:largeHeap="true"
         android:allowBackup="true"
+        android:usesCleartextTraffic="false"
         android:supportsRtl="false">
 
         <activity

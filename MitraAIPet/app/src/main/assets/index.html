@@ -408,8 +408,9 @@
           <div class="flex items-center gap-2 flex-wrap">
             <h1 id="petTitle" class="text-base sm:text-lg font-bold leading-tight truncate">मित्र AI पेट</h1>
             <span id="emotionChip" class="emotion-badge text-xs font-medium px-2 py-0.5 rounded-full border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] whitespace-nowrap">😊 खुश</span>
+            <button id="activeBrainBadge" type="button" class="text-xs font-medium px-2 py-0.5 rounded-full border border-[var(--primary)] bg-[var(--card)] text-[var(--foreground)] cursor-pointer whitespace-nowrap" title="लोकल LLM सेटिंग खोलें">⚡ Mitra Lite</button>
           </div>
-          <p class="text-xs text-[var(--muted-foreground)] truncate">ऑफ़लाइन हिंदी वॉइस दोस्त • Android APK</p>
+          <p class="text-xs text-[var(--muted-foreground)] truncate">ऑफ़लाइन हिंदी AI पेट • v2.0 Local LLM</p>
         </div>
       </div>
 
@@ -436,7 +437,7 @@
         🧠 ब्रेन इंस्पेक्टर (Logic)
       </button>
       <button type="button" data-tab="models" class="tab-btn text-xs sm:text-sm font-medium px-3.5 py-2 rounded-xl border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] whitespace-nowrap cursor-pointer transition">
-        📦 100–300 MB LLM प्लान
+        📦 लोकल LLM
       </button>
       <button type="button" data-tab="settings" class="tab-btn text-xs sm:text-sm font-medium px-3.5 py-2 rounded-xl border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] whitespace-nowrap cursor-pointer transition">
         ⚙ सिखाएँ व सेटिंग्स
@@ -704,77 +705,72 @@
       </div>
     </section>
 
-    <!-- TAB 3: 100-300 MB OFFLINE LLM PLAN -->
+    <!-- TAB 3: LOCAL LLM DOWNLOADER & LOADER HUB -->
     <section id="tab-models" class="tab-panel hidden space-y-3">
-      <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-2">
-        <h2 class="text-base font-bold">📦 असली 100–300 MB ऑफ़लाइन Mini-LLM + यह पेट</h2>
-        <p class="text-xs sm:text-sm text-[var(--muted-foreground)]">
-          ChatGPT या Gemini को <strong>रिवर्स इंजीनियर</strong> करने की ज़रूरत नहीं (और उनके निजी weights बंद होते हैं)। इसके बजाय हम <strong>open-source Small LLM (.gguf)</strong> को इस पेट के चेहरे और आवाज़ के पीछे जोड़ सकते हैं — बिल्कुल बिना इंटरनेट Android फ़ोन पर!
-        </p>
-      </div>
-
-      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
-        <div class="bg-[var(--card)] border-2 border-[var(--primary)] rounded-2xl p-4 space-y-2">
-          <div class="flex items-center justify-between">
-            <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-[var(--primary)] text-[var(--primary-foreground)]">अभी चालू</span>
-            <span class="text-xs font-mono font-bold">~50 KB</span>
-          </div>
-          <h3 class="text-sm font-bold">Mitra Lite JS Brain</h3>
-          <p class="text-xs text-[var(--muted-foreground)]">Hindi/Hinglish intents + TF-IDF + memory + emotions + voice। हर फ़ोन/ब्राउज़र पर तुरंत चलता है।</p>
-          <div class="text-xs pt-1 border-t border-[var(--border)]">
-            हिंदी बातचीत: <strong>अच्छी (सीमित ज्ञान)</strong>
-          </div>
-        </div>
-
-        <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-2">
-          <div class="flex items-center justify-between">
-            <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-[var(--content)] border border-[var(--border)]">100–150 MB</span>
-            <span class="text-xs font-mono font-bold">~90–150 MB</span>
-          </div>
-          <h3 class="text-sm font-bold">SmolLM2-135M / Nandi-Mini-150M</h3>
-          <p class="text-xs text-[var(--muted-foreground)]">SmolLM2-135M (~88 MB) इंग्लिश-फ़ोकस्ड है। Nandi-Mini-150M (bf16 ~307 MB, 4-bit क्वांटाइज़ करने पर छोटा) भारतीय भाषाओं के लिए डिज़ाइन किया गया है।</p>
-          <div class="text-xs pt-1 border-t border-[var(--border)]">
-            हिंदी बातचीत: <strong>बेसिक / Fine-tune योग्य</strong>
-          </div>
-        </div>
-
-        <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-2">
-          <div class="flex items-center justify-between">
-            <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-[var(--content)] border border-[var(--border)]">बेस्ट छोटा हिंदी</span>
-            <span class="text-xs font-mono font-bold">~253 MB</span>
-          </div>
-          <h3 class="text-sm font-bold">Gemma 3 270M IT (Q4_K_M)</h3>
-          <p class="text-xs text-[var(--muted-foreground)]">140+ भाषाओं में ट्रेंड हुआ Google का सबसे छोटा open-source Gemma 3 मॉडल। लगभग 400 MB RAM में तेज़ी से चलता है।</p>
-          <div class="text-xs pt-1 border-t border-[var(--border)]">
-            हिंदी बातचीत: <strong>अच्छी और तेज़!</strong>
-          </div>
-        </div>
-
-        <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-2">
-          <div class="flex items-center justify-between">
-            <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-[var(--content)] border border-[var(--border)]">स्मार्ट चैट</span>
-            <span class="text-xs font-mono font-bold">~339–491 MB</span>
-          </div>
-          <h3 class="text-sm font-bold">Qwen2.5-0.5B-Instruct</h3>
-          <p class="text-xs text-[var(--muted-foreground)]">Q2_K ~339 MB और Q4_K_M ~400–491 MB। मुक्त (free-form) हिंदी सवाल-जवाब, जोक्स और दोस्ती में सबसे मज़बूत छोटा मॉडल।</p>
-          <div class="text-xs pt-1 border-t border-[var(--border)]">
-            हिंदी बातचीत: <strong>बहुत बढ़िया!</strong>
-          </div>
-        </div>
-      </div>
-
-      <!-- Architecture Diagram -->
+      <!-- Live Status Card -->
       <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-3">
-        <h3 class="text-sm font-bold">Android Offline APK आर्किटेक्चर (कैसे जुड़ता है)</h3>
-        <div class="flex flex-wrap items-center justify-center gap-2 text-xs text-center">
-          <div class="px-3 py-2 rounded-xl bg-[var(--content)] border border-[var(--border)]">🎤 हिंदी Mic<br /><span class="text-[var(--muted-foreground)]">Whisper-Tiny / Android STT</span></div>
-          <span class="text-[var(--muted-foreground)] font-bold">→</span>
-          <div class="px-3 py-2 rounded-xl bg-[var(--content)] border border-[var(--primary)]">🧠 llama.cpp (GGUF)<br /><span class="text-[var(--muted-foreground)]">Gemma 3 270M / Qwen 0.5B</span></div>
-          <span class="text-[var(--muted-foreground)] font-bold">→</span>
-          <div class="px-3 py-2 rounded-xl bg-[var(--content)] border border-[var(--border)]">🎭 Emotion Tag<br /><span class="text-[var(--muted-foreground)]">[happy] [angry] [laugh]</span></div>
-          <span class="text-[var(--muted-foreground)] font-bold">→</span>
-          <div class="px-3 py-2 rounded-xl bg-[var(--content)] border border-[var(--border)]">😊 पेट फेस + 🔊 TTS<br /><span class="text-[var(--muted-foreground)]">बोलता और एक्टिंग करता है</span></div>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold">🧠 लोकल ऑफ़लाइन LLM इंजन (llama.cpp)</h2>
+            <p id="llmActiveStatus" class="text-xs text-[var(--muted-foreground)] mt-0.5">अभी चालू: Mitra Lite JS (तुरंत जवाब)</p>
+          </div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <span id="llmFreeSpace" class="text-xs font-mono px-2.5 py-1 rounded-xl bg-[var(--content)] border border-[var(--border)]">स्टोरेज: जाँच...</span>
+            <button id="unloadLlmBtn" type="button" class="hidden text-xs font-medium px-3 py-1.5 rounded-xl border border-[var(--border)] text-[var(--error)] bg-[var(--content)] cursor-pointer">
+              ⏹ अनलोड (Lite पर जाएँ)
+            </button>
+          </div>
         </div>
+
+        <div id="llmNotice" class="hidden text-xs p-2.5 rounded-xl bg-[var(--content)] border border-[var(--primary)]"></div>
+
+        <!-- Download / Copy Progress -->
+        <div id="llmProgressBox" class="hidden space-y-1.5 p-3 rounded-xl bg-[var(--content)] border border-[var(--border)]">
+          <div class="flex items-center justify-between gap-2 text-xs">
+            <span id="llmProgressTitle" class="font-semibold truncate">डाउनलोड हो रहा है...</span>
+            <button id="cancelDownloadBtn" type="button" class="text-xs px-2 py-0.5 rounded-lg border border-[var(--border)] text-[var(--error)] cursor-pointer shrink-0">रद्द करें</button>
+          </div>
+          <div class="h-2 rounded-full bg-[var(--background)] overflow-hidden">
+            <div id="llmProgressBar" class="h-full rounded-full transition-all duration-300" style="width: 0%; background: var(--primary);"></div>
+          </div>
+          <div id="llmProgressMeta" class="text-xs text-[var(--muted-foreground)] font-mono tabular-nums">0 MB</div>
+        </div>
+
+        <!-- Engine Info -->
+        <div class="text-xs text-[var(--muted-foreground)]">
+          एक बार <strong>.gguf मॉडल</strong> डाउनलोड या लोड करें, फिर इंटरनेट बंद (Airplane Mode) करके भी ऑफ़लाइन हिंदी चैट चलाएँ!
+        </div>
+      </div>
+
+      <!-- Downloaded Models on Device -->
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="text-sm font-bold">📱 फ़ोन में मौजूद मॉडल</h3>
+          <button id="pickLocalGgufBtn" type="button" class="text-xs font-semibold px-3 py-1.5 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer">
+            📂 फ़ोन से .gguf फ़ाइल चुनें
+          </button>
+        </div>
+        <div id="downloadedModelsList" class="space-y-2 text-xs">
+          <p class="text-[var(--muted-foreground)]">अभी कोई .gguf मॉडल डाउनलोड नहीं हुआ है। नीचे से 1-टैप में डाउनलोड करें!</p>
+        </div>
+      </div>
+
+      <!-- Built-in 1-Tap Download Catalog -->
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-2.5">
+        <h3 class="text-sm font-bold">⬇ सीधे ऐप से डाउनलोड करें (Verified Public GGUF)</h3>
+        <div id="llmCatalogGrid" class="grid grid-cols-1 md:grid-cols-2 gap-2.5"></div>
+      </div>
+
+      <!-- Custom URL Downloader -->
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-2.5">
+        <h3 class="text-sm font-bold">🔗 कस्टम .gguf लिंक से डाउनलोड करें</h3>
+        <form id="customUrlForm" class="flex flex-col gap-2 text-xs">
+          <input id="customGgufUrl" type="url" placeholder="https://huggingface.co/.../model.gguf" class="w-full px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)]" />
+          <div class="flex gap-2">
+            <input id="customGgufName" type="text" placeholder="फ़ाइल नाम (वैकल्पिक, जैसे my-model.gguf)" class="flex-1 min-w-0 px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)]" />
+            <button type="submit" class="shrink-0 px-4 py-2 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold cursor-pointer">⬇ डाउनलोड</button>
+          </div>
+        </form>
       </div>
     </section>
 
@@ -2718,6 +2714,343 @@
         }
       }
 
+      // --- Local LLM Hub (llama.cpp Native Bridge) ---
+      const LLM_CATALOG = [
+        {
+          id: 'smollm2-135m',
+          title: 'SmolLM2 135M Instruct',
+          quant: 'Q4_K_M',
+          sizeLabel: '105 MB',
+          fileName: 'SmolLM2-135M-Instruct-Q4_K_M.gguf',
+          url: 'https://huggingface.co/bartowski/SmolLM2-135M-Instruct-GGUF/resolve/main/SmolLM2-135M-Instruct-Q4_K_M.gguf',
+          tag: 'सबसे हल्का',
+          desc: '105 MB में सबसे तेज़ ऑन-डिवाइस टेस्ट मॉडल (English-first, हिंदी बेसिक)।'
+        },
+        {
+          id: 'gemma3-270m',
+          title: 'Gemma 3 270M IT',
+          quant: 'Q4_K_M',
+          sizeLabel: '253 MB',
+          fileName: 'gemma-3-270m-it-Q4_K_M.gguf',
+          url: 'https://huggingface.co/unsloth/gemma-3-270m-it-GGUF/resolve/main/gemma-3-270m-it-Q4_K_M.gguf',
+          tag: 'बेस्ट छोटा हिंदी',
+          desc: 'Google का छोटा open-source मॉडल, 140+ भाषाओं पर ट्रेंड। तेज़ और कम RAM।'
+        },
+        {
+          id: 'qwen25-05b-q2',
+          title: 'Qwen2.5 0.5B Instruct',
+          quant: 'Q2_K',
+          sizeLabel: '415 MB',
+          fileName: 'qwen2.5-0.5b-instruct-q2_k.gguf',
+          url: 'https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q2_k.gguf',
+          tag: 'हल्का Qwen',
+          desc: 'Qwen2.5 का 2-bit छोटा वर्ज़न — कम जगह में मुक्त हिंदी बातचीत।'
+        },
+        {
+          id: 'qwen25-05b-q4',
+          title: 'Qwen2.5 0.5B Instruct',
+          quant: 'Q4_K_M',
+          sizeLabel: '491 MB',
+          fileName: 'qwen2.5-0.5b-instruct-q4_k_m.gguf',
+          url: 'https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf',
+          tag: 'सबसे स्मार्ट हिंदी',
+          desc: 'सबसे बढ़िया ऑफ़लाइन हिंदी/Hinglish बातचीत और दोस्ती (~600 MB RAM)।'
+        }
+      ];
+
+      let llmStatus = { loaded: false, loadedName: '', loading: false, generating: false, downloading: false, downloadName: '', freeMB: -1, models: [], engineInfo: '' };
+      let pendingLlmWaiting = false;
+      let llmRecentTurns = [];
+
+      const activeBrainBadge = document.getElementById('activeBrainBadge');
+      const llmActiveStatus = document.getElementById('llmActiveStatus');
+      const llmFreeSpace = document.getElementById('llmFreeSpace');
+      const unloadLlmBtn = document.getElementById('unloadLlmBtn');
+      const llmNotice = document.getElementById('llmNotice');
+      const llmProgressBox = document.getElementById('llmProgressBox');
+      const llmProgressTitle = document.getElementById('llmProgressTitle');
+      const llmProgressBar = document.getElementById('llmProgressBar');
+      const llmProgressMeta = document.getElementById('llmProgressMeta');
+      const downloadedModelsList = document.getElementById('downloadedModelsList');
+      const llmCatalogGrid = document.getElementById('llmCatalogGrid');
+
+      function showLlmNotice(msg) {
+        if (!llmNotice) return;
+        llmNotice.textContent = msg;
+        llmNotice.classList.remove('hidden');
+      }
+
+      function shortModelName(name) {
+        if (!name) return '';
+        return name.replace(/\.gguf$/i, '').slice(0, 22);
+      }
+
+      function refreshLlmStatus() {
+        if (hasNative() && window.AndroidBridge.getLlmStatusJson) {
+          try {
+            llmStatus = JSON.parse(window.AndroidBridge.getLlmStatusJson() || '{}');
+          } catch {}
+        }
+        renderLlmHub();
+      }
+
+      function renderLlmHub() {
+        if (activeBrainBadge) {
+          activeBrainBadge.textContent = llmStatus.loading
+            ? '⏳ लोड हो रहा...'
+            : llmStatus.loaded
+              ? `🧠 ${shortModelName(llmStatus.loadedName)}`
+              : '⚡ Mitra Lite';
+        }
+        if (llmActiveStatus) {
+          llmActiveStatus.textContent = llmStatus.loading
+            ? 'मॉडल RAM में लोड हो रहा है, कृपया प्रतीक्षा करें...'
+            : llmStatus.loaded
+              ? `चालू लोकल LLM: ${llmStatus.loadedName} (100% ऑफ़लाइन • ${llmStatus.engineInfo || 'CPU/NEON'})`
+              : 'अभी चालू: Mitra Lite JS (तुरंत जवाब • कोई मॉडल लोड नहीं)';
+        }
+        if (llmFreeSpace) {
+          if (llmStatus.freeMB >= 1024) llmFreeSpace.textContent = `खाली: ${(llmStatus.freeMB / 1024).toFixed(1)} GB`;
+          else if (llmStatus.freeMB >= 0) llmFreeSpace.textContent = `खाली: ${llmStatus.freeMB} MB`;
+          else llmFreeSpace.textContent = hasNative() ? 'स्टोरेज: —' : 'APK मोड में सक्रिय';
+        }
+        if (unloadLlmBtn) unloadLlmBtn.classList.toggle('hidden', !llmStatus.loaded);
+        if (llmProgressBox && !llmStatus.downloading) llmProgressBox.classList.add('hidden');
+
+        // Render downloaded models on device
+        if (downloadedModelsList) {
+          clearNode(downloadedModelsList);
+          const list = llmStatus.models || [];
+          if (!hasNative()) {
+            const p = document.createElement('p');
+            p.className = 'text-[var(--muted-foreground)]';
+            p.textContent = 'यह लोकल LLM डाउनलोडर और लोडर सीधे MitraAIPet-v2.0.apk (Android ऐप) में काम करता है।';
+            downloadedModelsList.appendChild(p);
+          } else if (list.length === 0) {
+            const p = document.createElement('p');
+            p.className = 'text-[var(--muted-foreground)]';
+            p.textContent = 'अभी कोई .gguf मॉडल डाउनलोड नहीं हुआ है। नीचे से 1-टैप में डाउनलोड करें या फ़ोन से चुनें!';
+            downloadedModelsList.appendChild(p);
+          } else {
+            for (const m of list) {
+              const row = document.createElement('div');
+              row.className = 'flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-[var(--content)] border border-[var(--border)]';
+              const meta = document.createElement('div');
+              meta.className = 'min-w-0';
+              const title = document.createElement('div');
+              title.className = 'font-semibold truncate';
+              title.textContent = `${m.isLoaded ? '✅ ' : ''}${m.name}`;
+              const sub = document.createElement('div');
+              sub.className = 'text-[var(--muted-foreground)] font-mono';
+              sub.textContent = `${m.sizeMB} MB`;
+              meta.appendChild(title); meta.appendChild(sub);
+
+              const actions = document.createElement('div');
+              actions.className = 'flex gap-1.5 shrink-0';
+              const loadBtn = document.createElement('button');
+              loadBtn.type = 'button';
+              loadBtn.className = m.isLoaded
+                ? 'px-2.5 py-1 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-medium cursor-pointer'
+                : 'px-2.5 py-1 rounded-lg border border-[var(--primary)] bg-[var(--card)] font-medium cursor-pointer';
+              loadBtn.textContent = m.isLoaded ? 'चालू है' : '▶ लोड करें';
+              loadBtn.addEventListener('click', () => {
+                if (m.isLoaded) return;
+                showLlmNotice(`${m.name} को RAM में लोड किया जा रहा है... (5–20 सेकंड लग सकते हैं)`);
+                window.AndroidBridge.loadLocalModel(m.name);
+              });
+
+              const delBtn = document.createElement('button');
+              delBtn.type = 'button';
+              delBtn.className = 'px-2.5 py-1 rounded-lg border border-[var(--border)] text-[var(--error)] bg-[var(--card)] cursor-pointer';
+              delBtn.textContent = 'हटाएँ';
+              delBtn.addEventListener('click', () => {
+                window.AndroidBridge.deleteLocalModel(m.name);
+              });
+
+              actions.appendChild(loadBtn);
+              actions.appendChild(delBtn);
+              row.appendChild(meta);
+              row.appendChild(actions);
+              downloadedModelsList.appendChild(row);
+            }
+          }
+        }
+
+        // Render curated 1-tap download catalog
+        if (llmCatalogGrid) {
+          clearNode(llmCatalogGrid);
+          const downloadedNames = new Set((llmStatus.models || []).map((x) => x.name));
+          for (const item of LLM_CATALOG) {
+            const exists = downloadedNames.has(item.fileName);
+            const card = document.createElement('div');
+            card.className = 'p-3 rounded-xl bg-[var(--content)] border border-[var(--border)] flex flex-col justify-between gap-2';
+            const top = document.createElement('div');
+            top.className = 'flex items-center justify-between gap-2 text-xs';
+            const badge = document.createElement('span');
+            badge.className = 'px-2 py-0.5 rounded-full bg-[var(--card)] border border-[var(--border)] font-semibold';
+            badge.textContent = item.tag;
+            const sz = document.createElement('span');
+            sz.className = 'font-mono font-bold';
+            sz.textContent = item.sizeLabel;
+            top.appendChild(badge); top.appendChild(sz);
+
+            const title = document.createElement('div');
+            title.className = 'text-sm font-bold';
+            title.textContent = `${item.title} (${item.quant})`;
+            const desc = document.createElement('p');
+            desc.className = 'text-xs text-[var(--muted-foreground)]';
+            desc.textContent = item.desc;
+
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = exists
+              ? 'w-full py-1.5 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold cursor-pointer'
+              : 'w-full py-1.5 rounded-xl border border-[var(--primary)] bg-[var(--card)] text-xs font-semibold cursor-pointer';
+            btn.textContent = exists ? '▶ डाउनलोड है — लोड करें' : `⬇ डाउनलोड करें (${item.sizeLabel})`;
+            btn.addEventListener('click', () => {
+              if (!hasNative()) {
+                showLlmNotice(`APK में डाउनलोड करने के लिए MitraAIPet-v2.0.apk खोलें। सीधा लिंक: ${item.url}`);
+                return;
+              }
+              if (exists) {
+                showLlmNotice(`${item.fileName} लोड हो रहा है...`);
+                window.AndroidBridge.loadLocalModel(item.fileName);
+              } else {
+                showLlmNotice(`${item.title} डाउनलोड शुरू हुआ...`);
+                window.AndroidBridge.downloadModel(item.url, item.fileName);
+              }
+            });
+
+            card.appendChild(top);
+            card.appendChild(title);
+            card.appendChild(desc);
+            card.appendChild(btn);
+            llmCatalogGrid.appendChild(card);
+          }
+        }
+      }
+
+      function buildPetSystemPrompt() {
+        const namePart = state.userName ? `यूज़र (तुम्हारे दोस्त) का नाम ${state.userName} है। ` : '';
+        const likesPart = state.likes.length ? `उसे ${state.likes.join(', ')} पसंद है। ` : '';
+        const moodNote = state.anger > 55 ? 'अभी तुम थोड़ा नाराज़ हो, नखरा दिखाओ। ' : '';
+        return `तुम '${state.petName}' हो — एक प्यारा, मज़ाकिया और भावनात्मक ऑफ़लाइन हिंदी AI पेट दोस्त। ${namePart}${likesPart}${moodNote}हमेशा साफ़, प्यारी और छोटी हिंदी (अधिकतम 2-3 छोटे वाक्य) में जवाब दो। हर जवाब के बिल्कुल शुरू में ठीक एक इमोशन टैग लगाओ: [happy], [excited], [laugh], [love], [angry], [pout], [sad], [surprised], [shy], [confused], या [sleepy]। अगर दोस्त चिढ़ाए या पागल कहे तो सचमुच [angry] या [pout] होकर नाटक करो। माफ़ी माँगे तो [shy] या [happy] होकर मान जाओ।`;
+      }
+
+      function parseEmotionTaggedReply(rawText) {
+        let text = (rawText || '').trim();
+        let emotion = 'happy';
+        const m = text.match(/^\[\s*(happy|excited|laugh|love|angry|pout|sad|surprised|shy|confused|sleepy|neutral|thinking)\s*\]\s*/i);
+        if (m) {
+          emotion = m[1].toLowerCase();
+          text = text.slice(m[0].length).trim();
+        } else {
+          // Simple sentiment fallback if model forgot tag
+          if (/गुस्सा|नाराज़|पागल|हुँह|😠|💢/.test(text)) emotion = 'angry';
+          else if (/हा हा|हँस|🤣|😂/.test(text)) emotion = 'laugh';
+          else if (/प्यार|दिल|❤️|💖/.test(text)) emotion = 'love';
+          else if (/उदास|दुखी|😢|🥺/.test(text)) emotion = 'sad';
+          else if (/नींद|गुड नाइट|सो जा|😴/.test(text)) emotion = 'sleepy';
+          else if (/शर्म|😳/.test(text)) emotion = 'shy';
+        }
+        if (!text) text = (rawText || '').trim() || 'हम्म, कुछ और बोलो दोस्त! 😊';
+        return { text, emotion };
+      }
+
+      window.__nativeLlmEvent = (ev, data) => {
+        const d = data || {};
+        if (d.status) llmStatus = d.status;
+        if (ev === 'download_progress') {
+          llmStatus.downloading = true;
+          if (llmProgressBox) llmProgressBox.classList.remove('hidden');
+          const pct = typeof d.percent === 'number' && d.percent >= 0 ? d.percent : 0;
+          llmProgressTitle.textContent = `${d.mode === 'import' ? 'इंपोर्ट' : 'डाउनलोड'}: ${d.name || ''}`;
+          llmProgressBar.style.width = `${d.percent >= 0 ? pct : 45}%`;
+          const totalPart = d.totalMB > 0 ? ` / ${d.totalMB} MB (${pct}%)` : '';
+          const spdPart = d.speedMbps > 0 ? ` • ${d.speedMbps} MB/s` : '';
+          llmProgressMeta.textContent = `${d.downloadedMB || 0} MB${totalPart}${spdPart}`;
+        } else if (ev === 'download_done') {
+          if (llmProgressBox) llmProgressBox.classList.add('hidden');
+          showLlmNotice(`✅ "${d.name}" तैयार है! अब "▶ लोड करें" दबाकर इसे चालू करें।`);
+          setEmotion('excited', true);
+          renderLlmHub();
+        } else if (ev === 'download_error') {
+          if (llmProgressBox) llmProgressBox.classList.add('hidden');
+          showLlmNotice(`⚠️ ${d.message || 'डाउनलोड नहीं हो सका।'}`);
+          renderLlmHub();
+        } else if (ev === 'load_start') {
+          llmStatus.loading = true;
+          renderLlmHub();
+        } else if (ev === 'load_done') {
+          showLlmNotice(`🎉 "${d.name}" लोड हो गया! अब चैट टैब में बात करें — यह पूरी तरह ऑफ़लाइन चलेगा!`);
+          setEmotion('love', true);
+          renderLlmHub();
+        } else if (ev === 'load_error') {
+          showLlmNotice(`⚠️ लोड विफल: ${d.message || 'अज्ञात त्रुटि'}`);
+          setEmotion('confused', true);
+          renderLlmHub();
+        } else if (ev === 'unloaded') {
+          showLlmNotice('मॉडल अनलोड हो गया — अब Mitra Lite तुरंत मोड चालू है।');
+          renderLlmHub();
+        } else if (ev === 'deleted') {
+          showLlmNotice(`🗑 "${d.name}" फ़ोन से हटाया गया।`);
+          renderLlmHub();
+        } else if (ev === 'reply') {
+          pendingLlmWaiting = false;
+          if (!d.ok) {
+            petBubble.textContent = `LLM त्रुटि: ${d.error || 'फिर कोशिश करें'}`;
+            appendMessage('bot', `⚠️ लोकल LLM जवाब नहीं दे सका (${d.error || 'त्रुटि'})।`, 'confused');
+            setEmotion('confused', true);
+            return;
+          }
+          const parsed = parseEmotionTaggedReply(d.text);
+          if (parsed.emotion === 'angry' || parsed.emotion === 'pout') { state.anger += 18; state.mood -= 8; }
+          else if (parsed.emotion === 'love' || parsed.emotion === 'happy' || parsed.emotion === 'excited' || parsed.emotion === 'laugh') {
+            state.mood += 8; state.bond += 4; state.anger -= 10;
+          }
+          llmRecentTurns.push({ role: 'bot', text: parsed.text });
+          if (llmRecentTurns.length > 6) llmRecentTurns = llmRecentTurns.slice(-6);
+
+          const speedTag = d.tokensPerSecond ? ` (${d.tokensPerSecond} tok/s)` : '';
+          state.lastBotReply = parsed.text;
+          state.history.push({ role: 'bot', text: parsed.text, emotion: parsed.emotion });
+          setEmotion(parsed.emotion, true);
+          triggerPop();
+          petBubble.textContent = parsed.text.split('\n')[0].slice(0, 72) + speedTag;
+          appendMessage('bot', `${parsed.text}${speedTag ? `\n— 🧠 ${shortModelName(d.modelName)}${speedTag}` : ''}`, parsed.emotion);
+          updateStatsUI();
+          saveState();
+          speak(parsed.text, parsed.emotion);
+        }
+      };
+
+      if (activeBrainBadge) {
+        activeBrainBadge.addEventListener('click', () => {
+          const tabBtn = document.querySelector('.tab-btn[data-tab="models"]');
+          if (tabBtn) tabBtn.click();
+        });
+      }
+      if (unloadLlmBtn) {
+        unloadLlmBtn.addEventListener('click', () => {
+          if (hasNative()) window.AndroidBridge.unloadLocalModel();
+        });
+      }
+      document.getElementById('cancelDownloadBtn')?.addEventListener('click', () => {
+        if (hasNative()) window.AndroidBridge.cancelDownload();
+      });
+      document.getElementById('pickLocalGgufBtn')?.addEventListener('click', () => {
+        if (!hasNative()) { showLlmNotice('यह बटन MitraAIPet-v2.0.apk (Android ऐप) में काम करता है।'); return; }
+        window.AndroidBridge.pickLocalModel();
+      });
+      document.getElementById('customUrlForm')?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const url = document.getElementById('customGgufUrl').value.trim();
+        const name = document.getElementById('customGgufName').value.trim();
+        if (!url) return;
+        if (!hasNative()) { showLlmNotice('कस्टम डाउनलोडर MitraAIPet-v2.0.apk में काम करता है।'); return; }
+        window.AndroidBridge.downloadModel(url, name);
+      });
+
       function handleUserMessage(rawText) {
         const text = rawText.trim();
         if (!text) return;
@@ -2725,6 +3058,31 @@
         appendMessage('user', text);
         state.history.push({ role: 'user', text });
         state.chatsCount += 1;
+
+        // If a local .gguf LLM is loaded inside the APK, use real llama.cpp inference!
+        if (llmStatus.loaded && hasNative() && window.AndroidBridge.generateLlm && !pendingLlmWaiting) {
+          // Still capture simple name/like memory locally so the LLM knows it too!
+          const nm = text.match(/मेरा\s+नाम\s+([^\s.,!?]{2,20})/i) || text.match(/(?:mera\s+naam|my\s+name\s+is)\s+([a-zA-Z\u0900-\u097F]{2,20})/i);
+          if (nm && nm[1] && nm[1] !== 'क्या') state.userName = nm[1];
+          const lk = text.match(/मुझे\s+([^\s.,!?]{2,20})\s+पसंद\s+है/i) || text.match(/mujhe\s+([a-zA-Z\u0900-\u097F]{2,18})\s+pasand\s+hai/i);
+          if (lk && lk[1] && !state.likes.includes(lk[1])) state.likes.push(lk[1]);
+
+          setEmotion('thinking', false);
+          petBubble.textContent = `🧠 ${shortModelName(llmStatus.loadedName)} सोच रहा है...`;
+          pendingLlmWaiting = true;
+          const contextLines = llmRecentTurns.slice(-4).map((t) => `${t.role === 'user' ? 'दोस्त' : state.petName}: ${t.text}`).join('\n');
+          llmRecentTurns.push({ role: 'user', text });
+          if (llmRecentTurns.length > 6) llmRecentTurns = llmRecentTurns.slice(-6);
+          const promptWithCtx = contextLines ? `${contextLines}\nदोस्त: ${text}` : text;
+          updateInspector(text, {
+            analysis: normalizeAndTokenize(text),
+            sentiment: computeSentiment(normalizeAndTokenize(text).concepts),
+            emotion: 'thinking',
+            scores: [{ id: `local_llm:${shortModelName(llmStatus.loadedName)}`, score: 1 }]
+          });
+          window.AndroidBridge.generateLlm(promptWithCtx, buildPetSystemPrompt(), 140);
+          return;
+        }
 
         setEmotion('thinking', false);
         const out = runBrain(text);
@@ -2994,6 +3352,7 @@
       renderFace(state.emotion);
       renderCustomPairs();
       renderMemoryInspector();
+      refreshLlmStatus();
 
       if (state.history.length > 0) {
         state.history.forEach((m) => appendMessage(m.role, m.text, m.emotion || null));
