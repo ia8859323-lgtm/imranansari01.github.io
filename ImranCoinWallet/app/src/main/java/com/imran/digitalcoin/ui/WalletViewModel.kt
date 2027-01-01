@@ -7,8 +7,10 @@ import com.imran.digitalcoin.data.AppLanguage
 import com.imran.digitalcoin.data.DashboardTab
 import com.imran.digitalcoin.data.FormatUtils
 import com.imran.digitalcoin.data.HistoryFilter
+import com.imran.digitalcoin.data.ParsedQrResult
 import com.imran.digitalcoin.data.PaymentConfig
 import com.imran.digitalcoin.data.PreferencesManager
+import com.imran.digitalcoin.data.QrMismatchKind
 import com.imran.digitalcoin.data.TimeRange
 import com.imran.digitalcoin.data.TradeRequest
 import com.imran.digitalcoin.data.UserProfile
@@ -26,7 +28,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 enum class RecipientLookupState {
-    IDLE, SEARCHING, FOUND, NOT_FOUND, SELF
+    IDLE, SEARCHING, FOUND, NOT_FOUND, SELF, MISMATCH, ERROR, WRONG_QR
 }
 
 data class WalletUiState(
@@ -49,6 +51,7 @@ data class WalletUiState(
     val recipientInput: String = "",
     val recipientLookupState: RecipientLookupState = RecipientLookupState.IDLE,
     val resolvedRecipient: UserProfile? = null,
+    val recipientLookupError: String? = null,
     val selectedReceipt: WalletTransaction? = null,
     val statusMessage: String? = null,
     val isError: Boolean = false,
@@ -76,6 +79,7 @@ class WalletViewModel(application: Application) : AndroidViewModel(application) 
     private var hasReceivedUserSnapshot = false
     private var autoCreateAttemptedForUid: String? = null
     private var isAutoCreatingProfile = false
+    private var lastSyncedDirectorySignature: String? = null
 
     val strings: WalletStrings get() = stringsFor(_state.value.language)
 
@@ -96,11 +100,17 @@ class WalletViewModel(application: Application) : AndroidViewModel(application) 
         if (fbUid != null) {
             val authEmail = repo.currentAuthEmail().orEmpty()
             val admin = authEmail.equals(PaymentConfig.ADMIN_EMAIL, ignoreCase = true)
+            // Seed currentUser with actual Auth UID so UI never falls back to a hardcoded dummy user
+            val initialProfile = UserProfile(
+                uid = fbUid,
+                email = FormatUtils.cleanEmail(authEmail)
+            )
             _state.update {
                 it.copy(
                     isLoggedIn = true,
                     isPinLocked = pinEnabled,
-                    isAdmin = admin
+                    isAdmin = admin,
+                    currentUser = initialProfile
                 )
             }
             attachFirebaseListeners(fbUid, admin)
@@ -368,9 +378,11 @@ class WalletViewModel(application: Application) : AndroidViewModel(application) 
         txStreamJob?.cancel()
         myReqStreamJob?.cancel()
         adminReqStreamJob?.cancel()
+        lookupJob?.cancel()
         hasReceivedUserSnapshot = false
         autoCreateAttemptedForUid = null
         isAutoCreatingProfile = false
+        lastSyncedDirectorySignature = null
         repo.signOut()
         val keepEmail = prefs.getLastEmail()
         _state.update {
@@ -414,6 +426,13 @@ class WalletViewModel(application: Application) : AndroidViewModel(application) 
                             kotlin.math.abs(prev.balance - profile.balance) > 0.0001
                         )
                     hasReceivedUserSnapshot = true
+                    val dirSig = "${profile.uid}|${profile.name.trim()}|${profile.username.trim().lowercase()}|${FormatUtils.normalizeMobile(profile.mobile)}"
+                    if (dirSig != lastSyncedDirectorySignature) {
+                        lastSyncedDirectorySignature = dirSig
+                        viewModelScope.launch {
+                            repo.syncDirectoryEntry(profile)
+                        }
+                    }
                     val updateToast = if (changedByAdmin) {
                         if (_state.value.language == AppLanguage.HINDI) {
                             "🔄 खाता विवरण/बैलेंस अपडेट हो गया!"
@@ -514,70 +533,204 @@ class WalletViewModel(application: Application) : AndroidViewModel(application) 
         _state.update { it.copy(selectedReceipt = tx) }
     }
 
-    fun onQrScanned(rawContent: String) {
-        val parsed = FormatUtils.parseQrRecipient(rawContent)
-        updateRecipientInput(parsed)
-        _state.update {
-            it.copy(
-                activeTab = DashboardTab.TRANSFER,
-                statusMessage = strings.qrDecodedToast,
-                isError = false
-            )
+    private fun isSelfUser(me: UserProfile?, uid: String, username: String, mobile: String): Boolean {
+        if (me == null) return false
+        val normMyMobile = FormatUtils.normalizeMobile(me.mobile)
+        val normOtherMobile = FormatUtils.normalizeMobile(mobile)
+        return (uid.isNotBlank() && uid == me.uid) ||
+            (normMyMobile.isNotEmpty() && normOtherMobile.isNotEmpty() && normOtherMobile == normMyMobile) ||
+            (username.isNotBlank() && me.username.isNotBlank() && username.equals(me.username, ignoreCase = true))
+    }
+
+    private fun applyLookupOutcome(outcome: WalletRepository.RecipientLookupOutcome, displayHint: String = "") {
+        val me = _state.value.currentUser
+        when (outcome) {
+            is WalletRepository.RecipientLookupOutcome.Found -> {
+                val found = outcome.profile
+                if (me != null && found.uid == me.uid) {
+                    _state.update {
+                        it.copy(
+                            recipientLookupState = RecipientLookupState.SELF,
+                            resolvedRecipient = null,
+                            recipientLookupError = null
+                        )
+                    }
+                } else {
+                    val betterLabel = found.username.ifBlank { displayHint.ifBlank { found.uid } }
+                    _state.update { st ->
+                        st.copy(
+                            recipientInput = if (st.recipientInput.isBlank()) betterLabel else st.recipientInput,
+                            recipientLookupState = RecipientLookupState.FOUND,
+                            resolvedRecipient = found,
+                            recipientLookupError = null
+                        )
+                    }
+                }
+            }
+            WalletRepository.RecipientLookupOutcome.NotFound -> {
+                _state.update {
+                    it.copy(
+                        recipientLookupState = RecipientLookupState.NOT_FOUND,
+                        resolvedRecipient = null,
+                        recipientLookupError = null
+                    )
+                }
+            }
+            is WalletRepository.RecipientLookupOutcome.UidMismatch -> {
+                _state.update {
+                    it.copy(
+                        recipientLookupState = RecipientLookupState.MISMATCH,
+                        resolvedRecipient = null,
+                        recipientLookupError = strings.recipientUidMismatch
+                    )
+                }
+            }
+            is WalletRepository.RecipientLookupOutcome.LookupError -> {
+                val msg = if (outcome.message.contains("permission denied", ignoreCase = true)) {
+                    formatFirebaseError(outcome.message)
+                } else {
+                    strings.recipientLookupFailed
+                }
+                _state.update {
+                    it.copy(
+                        recipientLookupState = RecipientLookupState.ERROR,
+                        resolvedRecipient = null,
+                        recipientLookupError = msg
+                    )
+                }
+            }
         }
     }
 
-    fun updateRecipientInput(value: String) {
-        _state.update { it.copy(recipientInput = value) }
+    fun onQrScanned(rawContent: String) {
+        when (val parsed = FormatUtils.parseQrScan(rawContent)) {
+            is ParsedQrResult.WrongQrType -> {
+                val msg = if (parsed.kind == QrMismatchKind.UPI_QR) {
+                    strings.qrUpiWrongType
+                } else {
+                    strings.qrInvalidToast
+                }
+                _state.update {
+                    it.copy(
+                        statusMessage = msg,
+                        isError = true
+                    )
+                }
+            }
+            is ParsedQrResult.Plain -> {
+                _state.update {
+                    it.copy(
+                        activeTab = DashboardTab.TRANSFER,
+                        statusMessage = strings.qrDecodedToast,
+                        isError = false
+                    )
+                }
+                updateRecipientInput(parsed.query)
+            }
+            is ParsedQrResult.DigiCoin -> {
+                startQrLookup(parsed, showToast = true)
+            }
+        }
+    }
+
+    private fun startQrLookup(qr: ParsedQrResult.DigiCoin, showToast: Boolean) {
         lookupJob?.cancel()
-        val trimmed = value.trim()
-        if (trimmed.length < 4) {
+        val displayValue = qr.username
+            .ifBlank { qr.mobile }
+            .ifBlank { qr.uid }
+        val me = _state.value.currentUser
+
+        if (isSelfUser(me, qr.uid, qr.username, qr.mobile)) {
             _state.update {
                 it.copy(
-                    recipientLookupState = RecipientLookupState.IDLE,
-                    resolvedRecipient = null
+                    activeTab = DashboardTab.TRANSFER,
+                    recipientInput = displayValue,
+                    recipientLookupState = RecipientLookupState.SELF,
+                    resolvedRecipient = null,
+                    recipientLookupError = null,
+                    statusMessage = strings.cannotSendSelf,
+                    isError = true
                 )
             }
             return
         }
-        val me = _state.value.currentUser
-        if (me != null && (trimmed == me.uid || trimmed == me.mobile || trimmed.equals(me.username, true))) {
+
+        _state.update {
+            it.copy(
+                activeTab = DashboardTab.TRANSFER,
+                recipientInput = displayValue,
+                recipientLookupState = RecipientLookupState.SEARCHING,
+                resolvedRecipient = null,
+                recipientLookupError = null,
+                statusMessage = if (showToast) strings.qrDecodedToast else it.statusMessage,
+                isError = if (showToast) false else it.isError
+            )
+        }
+        lookupJob = viewModelScope.launch {
+            val outcome = repo.findFirebaseRecipientByQr(qr)
+            applyLookupOutcome(outcome, displayHint = displayValue)
+        }
+    }
+
+    fun updateRecipientInput(value: String) {
+        lookupJob?.cancel()
+        val trimmed = value.trim()
+
+        // If user pastes a DigiCoin or UPI QR URI directly into the input box, parse it properly
+        if (trimmed.startsWith("digicoin://", ignoreCase = true)) {
+            when (val parsed = FormatUtils.parseQrScan(trimmed)) {
+                is ParsedQrResult.DigiCoin -> {
+                    startQrLookup(parsed, showToast = false)
+                    return
+                }
+                else -> {
+                    _state.update {
+                        it.copy(
+                            recipientInput = value,
+                            recipientLookupState = RecipientLookupState.WRONG_QR,
+                            resolvedRecipient = null,
+                            recipientLookupError = strings.qrInvalidToast
+                        )
+                    }
+                    return
+                }
+            }
+        }
+        if (trimmed.startsWith("upi://", ignoreCase = true)) {
             _state.update {
                 it.copy(
-                    recipientLookupState = RecipientLookupState.SELF,
-                    resolvedRecipient = null
+                    recipientInput = value,
+                    recipientLookupState = RecipientLookupState.WRONG_QR,
+                    resolvedRecipient = null,
+                    recipientLookupError = strings.qrUpiWrongType
                 )
             }
+            return
+        }
+
+        // Always clear any previously resolved user immediately so stale data can never linger
+        _state.update {
+            it.copy(
+                recipientInput = value,
+                resolvedRecipient = null,
+                recipientLookupError = null
+            )
+        }
+        if (trimmed.length < 4) {
+            _state.update { it.copy(recipientLookupState = RecipientLookupState.IDLE) }
+            return
+        }
+        val me = _state.value.currentUser
+        if (isSelfUser(me, trimmed, trimmed, trimmed)) {
+            _state.update { it.copy(recipientLookupState = RecipientLookupState.SELF) }
             return
         }
 
         lookupJob = viewModelScope.launch {
             _state.update { it.copy(recipientLookupState = RecipientLookupState.SEARCHING) }
             delay(300)
-            val found = repo.findFirebaseRecipient(trimmed)
-            if (found != null) {
-                if (me != null && found.uid == me.uid) {
-                    _state.update {
-                        it.copy(
-                            recipientLookupState = RecipientLookupState.SELF,
-                            resolvedRecipient = null
-                        )
-                    }
-                } else {
-                    _state.update {
-                        it.copy(
-                            recipientLookupState = RecipientLookupState.FOUND,
-                            resolvedRecipient = found
-                        )
-                    }
-                }
-            } else {
-                _state.update {
-                    it.copy(
-                        recipientLookupState = RecipientLookupState.NOT_FOUND,
-                        resolvedRecipient = null
-                    )
-                }
-            }
+            val outcome = repo.findFirebaseRecipientDetailed(trimmed)
+            applyLookupOutcome(outcome, displayHint = trimmed)
         }
     }
 
@@ -748,6 +901,7 @@ class WalletViewModel(application: Application) : AndroidViewModel(application) 
                         recipientInput = "",
                         recipientLookupState = RecipientLookupState.IDLE,
                         resolvedRecipient = null,
+                        recipientLookupError = null,
                         selectedReceipt = tx,
                         statusMessage = strings.transferSuccess,
                         isError = false
@@ -758,6 +912,8 @@ class WalletViewModel(application: Application) : AndroidViewModel(application) 
                     err.message?.contains("USER_BLOCKED") == true -> formatFirebaseError("USER_BLOCKED")
                     err.message?.contains("INSUFFICIENT") == true -> strings.insufficientBalance
                     err.message?.contains("SELF_TRANSFER") == true -> strings.cannotSendSelf
+                    err.message?.contains("INVALID_AMOUNT") == true -> strings.invalidAmount
+                    err.message?.contains("INVALID_RECIPIENT") == true -> strings.recipientNotFound
                     else -> formatFirebaseError(err.message)
                 }
                 _state.update { it.copy(isLoading = false, statusMessage = msg, isError = true) }

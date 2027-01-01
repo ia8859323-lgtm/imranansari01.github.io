@@ -23,7 +23,12 @@
           ".validate": "newData.isString() && newData.val().length <= 60"
         },
         "balance": {
-          ".validate": "newData.isNumber() && newData.val() >= 0 && ((!data.exists() && newData.val() === 0) || (data.exists() && (newData.val() === data.val() || auth.token.email === 'ia8859323@gmail.com')))"
+          ".write": "auth != null && (auth.token.email === 'ia8859323@gmail.com' || $uid === auth.uid || (data.exists() && newData.isNumber() && newData.parent().child('lastTxId').isString() && newData.parent().child('lastTxId').val() !== data.parent().child('lastTxId').val() && !root.child('transactions').child(newData.parent().child('lastTxId').val()).exists() && newData.parent().parent().parent().child('transactions').child(newData.parent().child('lastTxId').val()).child('senderId').val() === auth.uid && newData.parent().parent().parent().child('transactions').child(newData.parent().child('lastTxId').val()).child('receiverId').val() === $uid))",
+          ".validate": "newData.isNumber() && newData.val() >= 0 && (auth.token.email === 'ia8859323@gmail.com' || (!data.exists() && newData.val() === 0) || (data.exists() && newData.val() === data.val()) || (data.exists() && newData.parent().child('lastTxId').isString() && newData.parent().child('lastTxId').val() !== data.parent().child('lastTxId').val() && !root.child('transactions').child(newData.parent().child('lastTxId').val()).exists() && newData.parent().parent().parent().child('transactions').child(newData.parent().child('lastTxId').val()).exists() && (newData.parent().parent().parent().child('transactions').child(newData.parent().child('lastTxId').val()).child('senderId').val() === $uid || newData.parent().parent().parent().child('transactions').child(newData.parent().child('lastTxId').val()).child('receiverId').val() === $uid)))"
+        },
+        "lastTxId": {
+          ".write": "auth != null && (auth.token.email === 'ia8859323@gmail.com' || $uid === auth.uid || (data.parent().exists() && newData.isString() && newData.val() !== data.val() && !root.child('transactions').child(newData.val()).exists() && newData.parent().parent().parent().child('transactions').child(newData.val()).child('senderId').val() === auth.uid && newData.parent().parent().parent().child('transactions').child(newData.val()).child('receiverId').val() === $uid))",
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 80"
         },
         "isBlocked": {
           ".validate": "newData.isBoolean() && (auth.token.email === 'ia8859323@gmail.com' || (!data.exists() && newData.val() === false) || (data.exists() && newData.val() === data.val()))"
@@ -40,10 +45,29 @@
     "directory": {
       ".read": false,
       ".write": false,
+      "by_uid": {
+        "$uid": {
+          ".read": "auth != null",
+          ".write": "auth != null && newData.exists() && (($uid === auth.uid && newData.child('uid').val() === auth.uid) || auth.token.email === 'ia8859323@gmail.com')",
+          ".validate": "newData.hasChildren(['uid', 'name'])",
+          "uid": {
+            ".validate": "newData.isString() && newData.val() === $uid && newData.val().length > 0 && newData.val().length <= 128"
+          },
+          "name": {
+            ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 100"
+          },
+          "username": {
+            ".validate": "newData.isString() && newData.val().length <= 60"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      },
       "by_username": {
         "$key": {
           ".read": "auth != null",
-          ".write": "auth != null && newData.exists() && ((!data.exists() && newData.child('uid').val() === auth.uid) || (data.exists() && (data.child('uid').val() === auth.uid || auth.token.email === 'ia8859323@gmail.com')))",
+          ".write": "auth != null && newData.exists() && ((!data.exists() && newData.child('uid').val() === auth.uid) || (data.exists() && ((data.child('uid').val() === auth.uid && newData.child('uid').val() === auth.uid) || auth.token.email === 'ia8859323@gmail.com')))",
           ".validate": "newData.hasChildren(['uid', 'name'])",
           "uid": {
             ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 128"
@@ -62,7 +86,7 @@
       "by_mobile": {
         "$mobile": {
           ".read": "auth != null",
-          ".write": "auth != null && newData.exists() && ((!data.exists() && newData.child('uid').val() === auth.uid) || (data.exists() && (data.child('uid').val() === auth.uid || auth.token.email === 'ia8859323@gmail.com')))",
+          ".write": "auth != null && newData.exists() && ((!data.exists() && newData.child('uid').val() === auth.uid) || (data.exists() && ((data.child('uid').val() === auth.uid && newData.child('uid').val() === auth.uid) || auth.token.email === 'ia8859323@gmail.com')))",
           ".validate": "newData.hasChildren(['uid', 'name'])",
           "uid": {
             ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 128"
@@ -192,26 +216,26 @@
       ".read": "auth != null && (auth.token.email === 'ia8859323@gmail.com' || (query.orderByChild === 'senderId' && query.equalTo === auth.uid) || (query.orderByChild === 'receiverId' && query.equalTo === auth.uid))",
       "$txId": {
         ".read": "auth != null && (auth.token.email === 'ia8859323@gmail.com' || data.child('senderId').val() === auth.uid || data.child('receiverId').val() === auth.uid)",
-        ".write": "auth != null && auth.token.email === 'ia8859323@gmail.com'",
+        ".write": "auth != null && newData.exists() && (auth.token.email === 'ia8859323@gmail.com' || (!data.exists() && newData.child('senderId').val() === auth.uid && newData.child('receiverId').val() !== auth.uid && newData.child('type').val() === 'sent'))",
         ".validate": "newData.hasChildren(['senderId', 'senderName', 'receiverId', 'receiverName', 'amount', 'timestamp'])",
 
         "referenceId": {
           ".validate": "newData.isString() && newData.val().length <= 40"
         },
         "senderId": {
-          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 128"
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 128 && (auth.token.email === 'ia8859323@gmail.com' || (newData.val() === auth.uid && root.child('users').child(auth.uid).exists() && root.child('users').child(auth.uid).child('isBlocked').val() !== true && newData.parent().parent().parent().child('users').child(auth.uid).child('lastTxId').val() === $txId))"
         },
         "senderName": {
           ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 150"
         },
         "receiverId": {
-          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 128"
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 128 && (auth.token.email === 'ia8859323@gmail.com' || (newData.val() !== auth.uid && root.child('users').child(newData.val()).exists() && newData.parent().parent().parent().child('users').child(newData.val()).child('lastTxId').val() === $txId && newData.parent().parent().parent().child('users').child(newData.val()).child('balance').val() - root.child('users').child(newData.val()).child('balance').val() >= newData.parent().child('amount').val() - 0.0001 && newData.parent().parent().parent().child('users').child(newData.val()).child('balance').val() - root.child('users').child(newData.val()).child('balance').val() <= newData.parent().child('amount').val() + 0.0001))"
         },
         "receiverName": {
           ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 150"
         },
         "amount": {
-          ".validate": "newData.isNumber() && newData.val() > 0"
+          ".validate": "newData.isNumber() && newData.val() > 0 && (auth.token.email === 'ia8859323@gmail.com' || (root.child('users').child(auth.uid).child('balance').val() - newData.parent().parent().parent().child('users').child(auth.uid).child('balance').val() >= newData.val() - 0.0001 && root.child('users').child(auth.uid).child('balance').val() - newData.parent().parent().parent().child('users').child(auth.uid).child('balance').val() <= newData.val() + 0.0001))"
         },
         "rateInr": {
           ".validate": "newData.isNumber() && newData.val() >= 0"
@@ -226,7 +250,7 @@
           ".validate": "newData.isString() && newData.val().length <= 200"
         },
         "timestamp": {
-          ".validate": "newData.isNumber() && newData.val() <= now"
+          ".validate": "newData.isNumber() && newData.val() <= now && (auth.token.email === 'ia8859323@gmail.com' || newData.val() === now)"
         },
         "$other": {
           ".validate": false

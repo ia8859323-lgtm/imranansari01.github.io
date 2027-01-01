@@ -1,11 +1,23 @@
-# Imran Digital Coin Wallet v2.1 (Android App)
+# Imran Digital Coin Wallet v2.2 (Android App)
 
 यह Android (Kotlin + Jetpack Compose + Material 3) प्रोजेक्ट Firebase प्रोजेक्ट (`cardpay-50c00`) और असली UPI पेमेंट ID **`ia8859323@okaxis`** के साथ जुड़ा हुआ है, और **Imran Coin Admin `v2.0.0`** के साथ पूरी तरह कंपैटिबल है।
 
 ## सीधा APK डाउनलोड
-- [ImranCoinWallet-v2.1.apk डाउनलोड करें](https://github.com/ia8859323-lgtm/imranansari01.github.io/raw/main/ImranCoinWallet/ImranCoinWallet-v2.1.apk)
-- `applicationId`: `com.imran.digitalcoin` (`versionName: 2.1.0`, `versionCode: 3`)
+- [ImranCoinWallet-v2.2.apk डाउनलोड करें](https://github.com/ia8859323-lgtm/imranansari01.github.io/raw/main/ImranCoinWallet/ImranCoinWallet-v2.2.apk)
+- `applicationId`: `com.imran.digitalcoin` (`versionName: 2.2.0`, `versionCode: 4`)
 - `minSdk 24` (Android 7.0+) | `targetSdk 35` (Android 15)
+
+## `v2.2.0` में क्या फिक्स हुआ
+- **QR स्कैन पर `यूज़र नहीं मिला` और गलत यूज़र डिटेक्शन फिक्स:**
+  - पहले `parseQrRecipient` सिर्फ़ `uid` निकालकर `username` और `mobile` छोड़ देता था, और `directory/by_uid` मौजूद न होने से `users/{uid}` पर `PERMISSION_DENIED` आकर चुपचाप `यूज़र नहीं मिला` दिखता था।
+  - अब स्कैनर `uid`, `mobile` (नॉर्मलाइज़्ड `+91` / `0` सपोर्ट), और `username` (बगैर `@digicoin` भी) — तीनों से सुरक्षित खोज करता है, और QR में मौजूद `uid` से मिलान करके **गलत खाते में पेमेंट रोकता है** (`UidMismatch` सुरक्षा)।
+  - URL-encoded QR पेलोड (`digicoin://pay?...`) और पुराने v2.1 अनएन्कोडेड QR दोनों को पूरा सपोर्ट।
+  - बैंक UPI QR (`upi://pay`), वेब लिंक (`https://`), या अमान्य/Wi-Fi QR स्कैन होने पर अब गलत टेक्स्ट इनपुट में नहीं जाता — साफ़ हिंदी/English चेतावनी दिखती है।
+  - `DashboardScreen` से हार्डकोडेड डमी `Imran Ansari` फ़ॉलबैक हटा दिया गया और लोड होने तक **मेरा QR** लोडर दिखाता है, ताकि कभी किसी दूसरे यूज़र को गलत QR न दिखे।
+  - QR जनरेशन को `ErrorCorrectionLevel.M` + `MARGIN = 2` + हाई-कॉन्ट्रास्ट ब्लैक-व्हाइट से और तेज़ व सटीक स्कैन योग्य बनाया गया।
+  - पहले से लॉग-इन यूज़र्स का भी ऐप खोलते ही `directory/by_uid`, `by_username`, और `by_mobile` अपने-आप सिंक होता है।
+- **एटॉमिक P2P कॉइन ट्रांसफर (`ServerValue.increment` + `database.rules.json`):**
+  - पहले गैर-एडमिन यूज़र्स के लिए `balance` और `transactions` लिखने पर नियम `PERMISSION_DENIED` देते थे; अब `database.rules.json` के साथ एक ही एटॉमिक `updateChildren` में डेबिट, क्रेडिट और ट्रांजैक्शन रसीद सुरक्षित रूप से पूरे होते हैं।
 
 ## `v2.1.0` में क्या फिक्स हुआ
 - **Firebase Console में डिलीट किए गए `/users` नोड का ऑटो-रीक्रिएशन (Auto-Heal):**

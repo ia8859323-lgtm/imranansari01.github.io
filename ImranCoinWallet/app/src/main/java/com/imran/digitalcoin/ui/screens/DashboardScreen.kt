@@ -87,7 +87,7 @@ fun DashboardScreen(
     onAuthorizeWithPin: (action: () -> Unit) -> Unit
 ) {
     val strings = viewModel.strings
-    val user = state.currentUser ?: UserProfile(name = "Imran Ansari", username = "imran@digicoin", balance = 0.0)
+    val user = state.currentUser ?: UserProfile(uid = "", name = "", username = "", balance = 0.0)
     val snackbarHostState = remember { SnackbarHostState() }
     var showSettings by remember { mutableStateOf(false) }
 
@@ -308,6 +308,7 @@ fun DashboardScreen(
                         recipientInput = state.recipientInput,
                         lookupState = state.recipientLookupState,
                         resolvedRecipient = state.resolvedRecipient,
+                        lookupError = state.recipientLookupError,
                         strings = strings,
                         onRecipientChange = { viewModel.updateRecipientInput(it) },
                         onOpenScanner = {

@@ -717,6 +717,7 @@ fun TransferSection(
     recipientInput: String,
     lookupState: RecipientLookupState,
     resolvedRecipient: UserProfile?,
+    lookupError: String? = null,
     strings: WalletStrings,
     onRecipientChange: (String) -> Unit,
     onOpenScanner: () -> Unit,
@@ -756,13 +757,33 @@ fun TransferSection(
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(strings.verifyingRecipient, color = Slate400, fontSize = 12.sp)
             }
-            RecipientLookupState.FOUND -> Text(
-                text = "${strings.recipientFound} ${resolvedRecipient?.name.orEmpty()} (${resolvedRecipient?.username.orEmpty()})",
-                color = Emerald400,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold
-            )
+            RecipientLookupState.FOUND -> {
+                val handle = resolvedRecipient?.let {
+                    it.username.ifBlank { it.mobile.ifBlank { "${it.uid.take(10)}…" } }
+                }.orEmpty()
+                Text(
+                    text = if (handle.isNotBlank()) {
+                        "${strings.recipientFound} ${resolvedRecipient?.name.orEmpty()} ($handle)"
+                    } else {
+                        "${strings.recipientFound} ${resolvedRecipient?.name.orEmpty()}"
+                    },
+                    color = Emerald400,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
             RecipientLookupState.NOT_FOUND -> Text(strings.recipientNotFound, color = Rose400, fontSize = 12.sp)
+            RecipientLookupState.MISMATCH -> Text(strings.recipientUidMismatch, color = Rose400, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            RecipientLookupState.ERROR -> Text(
+                text = lookupError?.takeIf { it.isNotBlank() } ?: strings.recipientLookupFailed,
+                color = Rose400,
+                fontSize = 12.sp
+            )
+            RecipientLookupState.WRONG_QR -> Text(
+                text = lookupError?.takeIf { it.isNotBlank() } ?: strings.qrInvalidToast,
+                color = Amber400,
+                fontSize = 12.sp
+            )
             RecipientLookupState.SELF -> Text(strings.cannotSendSelf, color = Rose400, fontSize = 12.sp)
             RecipientLookupState.IDLE -> {}
         }
@@ -802,6 +823,9 @@ fun TransferSection(
     }
 
     if (showConfirm && resolvedRecipient != null) {
+        val confirmHandle = resolvedRecipient.username.ifBlank {
+            resolvedRecipient.mobile.ifBlank { "${resolvedRecipient.uid.take(12)}…" }
+        }
         AlertDialog(
             onDismissRequest = { showConfirm = false },
             containerColor = Slate800,
@@ -813,6 +837,12 @@ fun TransferSection(
                         "${strings.toLabel}: ${resolvedRecipient.name}",
                         color = Color.White,
                         fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        confirmHandle,
+                        color = Slate400,
+                        fontSize = 12.sp,
+                        fontFamily = FontFamily.Monospace
                     )
                     Text(
                         "${FormatUtils.formatCoins(parsedAmount)} ${strings.coinsUnit} (${FormatUtils.formatInr(parsedAmount * rateInr)})",
@@ -962,8 +992,13 @@ fun QrSection(
                 }
             }
         } else {
-            val qrBitmap = remember(user.uid, user.username, user.mobile) {
-                QrUtils.generateQrBitmap(FormatUtils.buildQrPayload(user), 540)
+            val qrReady = user.uid.isNotBlank()
+            val qrBitmap = remember(user.uid, user.username, user.mobile, user.name) {
+                if (qrReady) {
+                    QrUtils.generateQrBitmap(FormatUtils.buildQrPayload(user), 540)
+                } else {
+                    null
+                }
             }
             WalletCard(borderColor = Amber500.copy(alpha = 0.5f)) {
                 Column(
@@ -983,18 +1018,27 @@ fun QrSection(
                         color = Color.White,
                         shadowElevation = 6.dp
                     ) {
-                        Image(
-                            bitmap = qrBitmap.asImageBitmap(),
-                            contentDescription = "Wallet QR Code",
-                            modifier = Modifier
-                                .size(220.dp)
-                                .padding(14.dp)
-                        )
+                        if (qrBitmap != null) {
+                            Image(
+                                bitmap = qrBitmap.asImageBitmap(),
+                                contentDescription = "Wallet QR Code",
+                                modifier = Modifier
+                                    .size(220.dp)
+                                    .padding(14.dp)
+                            )
+                        } else {
+                            Box(
+                                modifier = Modifier.size(220.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                CircularProgressIndicator(color = Amber500)
+                            }
+                        }
                     }
 
-                    Text(user.name, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                    Text(user.name.ifBlank { "—" }, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                     Text(
-                        user.username.ifBlank { user.mobile },
+                        user.username.ifBlank { user.mobile.ifBlank { if (qrReady) "${user.uid.take(12)}…" else "" } },
                         color = Amber400,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium
@@ -1007,6 +1051,7 @@ fun QrSection(
                         GoldButton(
                             text = strings.shareQrBtn,
                             icon = Icons.Rounded.Share,
+                            enabled = qrReady,
                             modifier = Modifier.weight(1f),
                             onClick = { QrUtils.shareQrImage(context, user) }
                         )
@@ -1019,6 +1064,7 @@ fun QrSection(
                                     Toast.LENGTH_SHORT
                                 ).show()
                             },
+                            enabled = qrReady,
                             shape = RoundedCornerShape(14.dp),
                             border = BorderStroke(1.dp, Slate600),
                             modifier = Modifier
@@ -1032,6 +1078,7 @@ fun QrSection(
                     }
 
                     TextButton(
+                        enabled = qrReady,
                         onClick = {
                             val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                             cm.setPrimaryClip(ClipData.newPlainText("Wallet UID", user.uid))

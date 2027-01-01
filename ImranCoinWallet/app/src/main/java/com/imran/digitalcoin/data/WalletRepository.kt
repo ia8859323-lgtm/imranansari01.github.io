@@ -277,20 +277,35 @@ class WalletRepository {
         }
     }
 
-    private suspend fun syncDirectoryEntry(profile: UserProfile) {
+    suspend fun syncDirectoryEntry(profile: UserProfile) {
+        val cleanUid = profile.uid.trim()
+        if (cleanUid.isBlank()) return
+        val cleanName = profile.name.trim().ifBlank { "Wallet User" }.take(100)
+        val cleanUsername = profile.username.trim().lowercase()
         val entry = mapOf(
-            "uid" to profile.uid,
-            "name" to profile.name.ifBlank { "Wallet User" },
-            "username" to profile.username.trim().lowercase()
+            "uid" to cleanUid,
+            "name" to cleanName,
+            "username" to cleanUsername
         )
-        if (profile.username.isNotBlank()) {
-            val key = FormatUtils.sanitizeDirectoryKey(profile.username)
-            if (key.isNotBlank()) {
-                rtdb.child(NODE_DIRECTORY).child("by_username").child(key).setValue(entry).await()
+        // Wrap each index write independently so a rule error on one node never blocks the others
+        if (FormatUtils.isSafeRtdbKey(cleanUid)) {
+            runCatching {
+                rtdb.child(NODE_DIRECTORY).child("by_uid").child(cleanUid).setValue(entry).await()
             }
         }
-        if (FormatUtils.isValidMobile(profile.mobile)) {
-            rtdb.child(NODE_DIRECTORY).child("by_mobile").child(profile.mobile.trim()).setValue(entry).await()
+        if (cleanUsername.isNotBlank()) {
+            val key = FormatUtils.sanitizeDirectoryKey(cleanUsername)
+            if (key.isNotBlank()) {
+                runCatching {
+                    rtdb.child(NODE_DIRECTORY).child("by_username").child(key).setValue(entry).await()
+                }
+            }
+        }
+        val normalizedMobile = FormatUtils.normalizeMobile(profile.mobile)
+        if (normalizedMobile.isNotEmpty()) {
+            runCatching {
+                rtdb.child(NODE_DIRECTORY).child("by_mobile").child(normalizedMobile).setValue(entry).await()
+            }
         }
     }
 
@@ -643,31 +658,184 @@ class WalletRepository {
         }
     }
 
-    /**
-     * Looks up a recipient safely via the public directory index (no full /users scrape).
-     */
-    suspend fun findFirebaseRecipient(query: String): UserProfile? {
-        val clean = query.trim()
-        if (clean.isEmpty()) return null
+    sealed class RecipientLookupOutcome {
+        data class Found(val profile: UserProfile) : RecipientLookupOutcome()
+        data object NotFound : RecipientLookupOutcome()
+        data class UidMismatch(val expectedUid: String) : RecipientLookupOutcome()
+        data class LookupError(val message: String) : RecipientLookupOutcome()
+    }
+
+    private suspend fun readDirectoryNode(path: DatabaseReference): Result<UserProfile?> {
         return runCatching {
-            // 1. Mobile lookup
-            if (FormatUtils.isValidMobile(clean)) {
-                val snap = rtdb.child(NODE_DIRECTORY).child("by_mobile").child(clean).get().await()
-                if (snap.exists()) return@runCatching parseDirectorySnapshot(snap)
+            val snap = path.get().await()
+            if (snap.exists()) parseDirectorySnapshot(snap) else null
+        }
+    }
+
+    private suspend fun lookupByUsernameVariants(rawUsername: String): Pair<UserProfile?, Throwable?> {
+        val clean = rawUsername.trim()
+        if (clean.isEmpty()) return null to null
+        val candidates = mutableListOf(clean)
+        if (!clean.contains("@") && clean.length <= 40) {
+            candidates.add("$clean@digicoin")
+        }
+        var lastError: Throwable? = null
+        for (candidate in candidates) {
+            val dirKey = FormatUtils.sanitizeDirectoryKey(candidate)
+            if (dirKey.isBlank() || !FormatUtils.isSafeRtdbKey(dirKey)) continue
+            val res = readDirectoryNode(rtdb.child(NODE_DIRECTORY).child("by_username").child(dirKey))
+            if (res.isSuccess) {
+                val found = res.getOrNull()
+                if (found != null) return found to null
+            } else {
+                lastError = res.exceptionOrNull()
             }
-            // 2. Username lookup (@digicoin or handle)
-            val dirKey = FormatUtils.sanitizeDirectoryKey(clean)
-            if (dirKey.isNotBlank()) {
-                val snap = rtdb.child(NODE_DIRECTORY).child("by_username").child(dirKey).get().await()
-                if (snap.exists()) return@runCatching parseDirectorySnapshot(snap)
+        }
+        return null to lastError
+    }
+
+    /**
+     * Looks up a scanned DigiCoin QR using UID, mobile, and username fallbacks.
+     * When the QR carries a UID, any mobile/username hit MUST match that exact UID to avoid paying the wrong user.
+     */
+    suspend fun findFirebaseRecipientByQr(qr: ParsedQrResult.DigiCoin): RecipientLookupOutcome {
+        val expectedUid = qr.uid.trim()
+        var sawMismatch = false
+        var directoryRuleError: String? = null
+        var networkError: String? = null
+
+        fun recordError(err: Throwable?, isByUidRuleCheck: Boolean) {
+            val msg = err?.message.orEmpty()
+            if (msg.contains("permission denied", ignoreCase = true)) {
+                if (isByUidRuleCheck) directoryRuleError = msg
+            } else if (msg.isNotBlank()) {
+                networkError = msg
             }
-            // 3. Direct UID lookup (if self or admin)
-            if (clean.length > 15 && !clean.contains("@")) {
+        }
+
+        // 1. Exact UID lookup via directory/by_uid (case-sensitive!)
+        if (expectedUid.isNotBlank() && FormatUtils.isSafeRtdbKey(expectedUid)) {
+            val res = readDirectoryNode(rtdb.child(NODE_DIRECTORY).child("by_uid").child(expectedUid))
+            if (res.isSuccess) {
+                val found = res.getOrNull()
+                if (found != null && found.uid == expectedUid) {
+                    return RecipientLookupOutcome.Found(found)
+                }
+            } else {
+                recordError(res.exceptionOrNull(), isByUidRuleCheck = true)
+            }
+        }
+
+        // 2. Normalized mobile lookup (works on both old and new RTDB rules)
+        val normMobile = FormatUtils.normalizeMobile(qr.mobile)
+        if (normMobile.isNotEmpty()) {
+            val res = readDirectoryNode(rtdb.child(NODE_DIRECTORY).child("by_mobile").child(normMobile))
+            if (res.isSuccess) {
+                val found = res.getOrNull()
+                if (found != null) {
+                    if (expectedUid.isBlank() || found.uid == expectedUid) {
+                        return RecipientLookupOutcome.Found(found)
+                    } else {
+                        sawMismatch = true
+                    }
+                }
+            } else {
+                recordError(res.exceptionOrNull(), isByUidRuleCheck = false)
+            }
+        }
+
+        // 3. Username lookup (works on both old and new RTDB rules)
+        if (qr.username.isNotBlank()) {
+            val (found, err) = lookupByUsernameVariants(qr.username)
+            if (found != null) {
+                if (expectedUid.isBlank() || found.uid == expectedUid) {
+                    return RecipientLookupOutcome.Found(found)
+                } else {
+                    sawMismatch = true
+                }
+            } else if (err != null) {
+                recordError(err, isByUidRuleCheck = false)
+            }
+        }
+
+        // 4. Direct /users/{uid} lookup (works for self or admin)
+        if (expectedUid.isNotBlank() && FormatUtils.isSafeRtdbKey(expectedUid)) {
+            val directRes = runCatching {
+                val direct = rtdb.child("users").child(expectedUid).get().await()
+                if (direct.exists()) parseUserSnapshot(expectedUid, direct) else null
+            }
+            if (directRes.isSuccess) {
+                val found = directRes.getOrNull()
+                if (found != null) return RecipientLookupOutcome.Found(found)
+            }
+        }
+
+        if (sawMismatch) return RecipientLookupOutcome.UidMismatch(expectedUid)
+        if (directoryRuleError != null) return RecipientLookupOutcome.LookupError(directoryRuleError!!)
+        if (networkError != null) return RecipientLookupOutcome.LookupError(networkError!!)
+        return RecipientLookupOutcome.NotFound
+    }
+
+    /**
+     * Looks up a recipient safely via directory indexes (by_mobile, by_username, by_uid) without exposing /users root.
+     */
+    suspend fun findFirebaseRecipientDetailed(query: String): RecipientLookupOutcome {
+        val clean = query.trim()
+        if (clean.isEmpty()) return RecipientLookupOutcome.NotFound
+        var directoryRuleError: String? = null
+        var networkError: String? = null
+
+        fun recordError(err: Throwable?, isByUidRuleCheck: Boolean) {
+            val msg = err?.message.orEmpty()
+            if (msg.contains("permission denied", ignoreCase = true)) {
+                if (isByUidRuleCheck) directoryRuleError = msg
+            } else if (msg.isNotBlank()) {
+                networkError = msg
+            }
+        }
+
+        // 1. Mobile lookup (normalized to 10 digits)
+        val normMobile = FormatUtils.normalizeMobile(clean)
+        if (normMobile.isNotEmpty()) {
+            val res = readDirectoryNode(rtdb.child(NODE_DIRECTORY).child("by_mobile").child(normMobile))
+            if (res.isSuccess) {
+                res.getOrNull()?.let { return RecipientLookupOutcome.Found(it) }
+            } else {
+                recordError(res.exceptionOrNull(), isByUidRuleCheck = false)
+            }
+        }
+
+        // 2. Username lookup (@digicoin or bare handle)
+        val (byUser, userErr) = lookupByUsernameVariants(clean)
+        if (byUser != null) return RecipientLookupOutcome.Found(byUser)
+        if (userErr != null) recordError(userErr, isByUidRuleCheck = false)
+
+        // 3. Exact case-sensitive UID lookup via directory/by_uid
+        if (clean.length >= 10 && !clean.contains("@") && FormatUtils.isSafeRtdbKey(clean)) {
+            val res = readDirectoryNode(rtdb.child(NODE_DIRECTORY).child("by_uid").child(clean))
+            if (res.isSuccess) {
+                res.getOrNull()?.let { return RecipientLookupOutcome.Found(it) }
+            } else {
+                recordError(res.exceptionOrNull(), isByUidRuleCheck = true)
+            }
+
+            // 4. Direct /users/{uid} fallback (works for self or admin)
+            val directRes = runCatching {
                 val direct = rtdb.child("users").child(clean).get().await()
-                if (direct.exists()) return@runCatching parseUserSnapshot(clean, direct)
+                if (direct.exists()) parseUserSnapshot(clean, direct) else null
             }
-            null
-        }.getOrNull()
+            if (directRes.isSuccess) {
+                directRes.getOrNull()?.let { return RecipientLookupOutcome.Found(it) }
+            }
+        }
+
+        if (directoryRuleError != null) return RecipientLookupOutcome.LookupError(directoryRuleError!!)
+        if (networkError != null) return RecipientLookupOutcome.LookupError(networkError!!)
+        return RecipientLookupOutcome.NotFound
+    }
+
+    suspend fun findFirebaseRecipient(query: String): UserProfile? {
+        return (findFirebaseRecipientDetailed(query) as? RecipientLookupOutcome.Found)?.profile
     }
 
     suspend fun executeFirebaseTransfer(
@@ -680,48 +848,58 @@ class WalletRepository {
         return runCatching {
             if (sender.isBlocked) error("USER_BLOCKED")
             if (sender.uid == recipient.uid) error("SELF_TRANSFER")
-            val senderBalRef = rtdb.child("users").child(sender.uid).child("balance")
-            val deducted = runBalanceTransaction(senderBalRef) { current ->
-                if (current >= coins) current - coins else null
+            if (!FormatUtils.isSafeRtdbKey(sender.uid) || !FormatUtils.isSafeRtdbKey(recipient.uid)) {
+                error("INVALID_RECIPIENT")
             }
-            if (!deducted) error("INSUFFICIENT_BALANCE")
+            val cleanCoins = FormatUtils.roundCoins(coins)
+            if (cleanCoins <= 0.0) error("INVALID_AMOUNT")
 
-            val receiverBalRef = rtdb.child("users").child(recipient.uid).child("balance")
-            val credited = runBalanceTransaction(receiverBalRef) { current -> current + coins }
-            if (!credited) {
-                runBalanceTransaction(senderBalRef) { current -> current + coins }
-                error("TRANSFER_CREDIT_FAILED")
-            }
+            val senderBalSnap = rtdb.child("users").child(sender.uid).child("balance").get().await()
+            val liveBalance = readDouble(senderBalSnap)
+            if (liveBalance + 1e-9 < cleanCoins) error("INSUFFICIENT_BALANCE")
 
             val refId = FormatUtils.generateReferenceId()
-            val txId = rtdb.child("transactions").push().key ?: refId
-            val inr = coins * rateInr
+            val txId = rtdb.child("transactions").push().key ?: error("TX_ID_FAILED")
+            val inr = FormatUtils.roundCoins(cleanCoins * rateInr)
+            val safeSenderName = sender.name.trim().ifBlank { "Wallet User" }.take(150)
+            val safeRecipientName = recipient.name.trim().ifBlank { "Wallet User" }.take(150)
+            val safeNote = note.trim().take(200)
             val payload = mapOf(
                 "referenceId" to refId,
                 "senderId" to sender.uid,
-                "senderName" to sender.name,
+                "senderName" to safeSenderName,
                 "receiverId" to recipient.uid,
-                "receiverName" to recipient.name,
-                "amount" to coins,
+                "receiverName" to safeRecipientName,
+                "amount" to cleanCoins,
                 "rateInr" to rateInr,
                 "inrAmount" to inr,
                 "type" to TxType.SENT.raw,
-                "note" to note.trim().take(200),
+                "note" to safeNote,
                 "timestamp" to ServerValue.TIMESTAMP
             )
-            rtdb.child("transactions").child(txId).setValue(payload).await()
+
+            // Single atomic multi-path write validated by database.rules.json (no split-brain or read of receiver balance)
+            val updates = hashMapOf<String, Any>(
+                "users/${sender.uid}/balance" to ServerValue.increment(-cleanCoins),
+                "users/${sender.uid}/lastTxId" to txId,
+                "users/${recipient.uid}/balance" to ServerValue.increment(cleanCoins),
+                "users/${recipient.uid}/lastTxId" to txId,
+                "transactions/$txId" to payload
+            )
+            rtdb.updateChildren(updates).await()
+
             WalletTransaction(
                 id = txId,
                 referenceId = refId,
                 senderId = sender.uid,
-                senderName = sender.name,
+                senderName = safeSenderName,
                 receiverId = recipient.uid,
-                receiverName = recipient.name,
-                amount = coins,
+                receiverName = safeRecipientName,
+                amount = cleanCoins,
                 rateInr = rateInr,
                 inrAmount = inr,
                 type = TxType.SENT,
-                note = note.trim(),
+                note = safeNote,
                 timestamp = System.currentTimeMillis()
             )
         }

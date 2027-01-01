@@ -131,8 +131,40 @@ object FormatUtils {
         }
     }
 
+    fun normalizeMobile(raw: String): String {
+        val trimmed = raw.trim()
+        if (trimmed.isEmpty()) return ""
+        // Reject strings with letters or unexpected symbols so arbitrary text isn't misread as a phone number
+        if (!trimmed.matches(Regex("^[+()\\-\\s0-9]+$"))) return ""
+        val digits = trimmed.filter { it.isDigit() }
+        return when {
+            digits.length == 10 -> digits
+            digits.length == 11 && digits.startsWith("0") -> digits.substring(1)
+            digits.length == 12 && digits.startsWith("91") -> digits.substring(2)
+            else -> ""
+        }
+    }
+
     fun isValidMobile(mobile: String): Boolean {
-        return mobile.length == 10 && mobile.all { it.isDigit() }
+        val normalized = normalizeMobile(mobile)
+        return normalized.length == 10
+    }
+
+    fun isSafeRtdbKey(key: String): Boolean {
+        if (key.isBlank() || key.length > 128) return false
+        return key.none { it == '.' || it == '#' || it == '$' || it == '[' || it == ']' || it == '/' || it.isWhitespace() }
+    }
+
+    private fun safeUrlEncode(value: String): String {
+        return java.net.URLEncoder.encode(value, "UTF-8").replace("+", "%20")
+    }
+
+    private fun safeUrlDecode(value: String): String {
+        if (!value.contains('%')) return value
+        return runCatching {
+            // Preserve literal '+' from older unencoded payloads while decoding valid %XX UTF-8 escapes
+            java.net.URLDecoder.decode(value.replace("+", "%2B"), "UTF-8")
+        }.getOrElse { value }
     }
 
     fun cleanEmail(raw: String): String {
@@ -196,24 +228,124 @@ object FormatUtils {
             .replace("/", "_")
     }
 
+    fun roundCoins(amount: Double): Double {
+        return kotlin.math.round(amount * 100.0) / 100.0
+    }
+
     fun buildQrPayload(profile: UserProfile): String {
-        val handle = profile.username.ifBlank { profile.mobile.ifBlank { profile.uid } }
-        return "digicoin://pay?uid=${profile.uid}&username=$handle&mobile=${profile.mobile}&name=${profile.name}"
+        val uid = profile.uid.trim()
+        val cleanMobile = normalizeMobile(profile.mobile).ifBlank { profile.mobile.trim() }
+        val handle = profile.username.trim().lowercase(Locale.US)
+            .ifBlank { cleanMobile.ifBlank { uid } }
+        val name = profile.name.trim().take(60)
+        return buildString {
+            append("digicoin://pay?uid=")
+            append(safeUrlEncode(uid))
+            append("&username=")
+            append(safeUrlEncode(handle))
+            if (cleanMobile.isNotBlank()) {
+                append("&mobile=")
+                append(safeUrlEncode(cleanMobile))
+            }
+            if (name.isNotBlank()) {
+                append("&name=")
+                append(safeUrlEncode(name))
+            }
+        }
+    }
+
+    fun parseQrScan(raw: String): ParsedQrResult {
+        val cleaned = raw
+            .replace("\u200B", "")
+            .replace("\uFEFF", "")
+            .trim()
+        if (cleaned.isEmpty()) return ParsedQrResult.WrongQrType(QrMismatchKind.INVALID)
+
+        val lower = cleaned.lowercase(Locale.US)
+        if (lower.startsWith("upi://")) {
+            return ParsedQrResult.WrongQrType(QrMismatchKind.UPI_QR)
+        }
+        if (lower.startsWith("digicoin://")) {
+            val queryPart = cleaned.substringAfter("?", "")
+            if (queryPart.isBlank()) return ParsedQrResult.WrongQrType(QrMismatchKind.INVALID)
+            val params = mutableMapOf<String, String>()
+            for (entry in queryPart.split("&")) {
+                val idx = entry.indexOf('=')
+                if (idx > 0) {
+                    val key = entry.substring(0, idx).trim().lowercase(Locale.US)
+                    val value = safeUrlDecode(entry.substring(idx + 1).trim()).trim()
+                    if (key.isNotEmpty() && value.isNotEmpty() && !value.equals("null", ignoreCase = true)) {
+                        params[key] = value
+                    }
+                }
+            }
+            val uid = params["uid"].orEmpty().takeIf { isSafeRtdbKey(it) }.orEmpty()
+            val username = params["username"].orEmpty().trim()
+            val mobile = normalizeMobile(params["mobile"].orEmpty())
+            val name = params["name"].orEmpty().trim()
+            if (uid.isBlank() && username.isBlank() && mobile.isBlank()) {
+                return ParsedQrResult.WrongQrType(QrMismatchKind.INVALID)
+            }
+            return ParsedQrResult.DigiCoin(
+                uid = uid,
+                username = username,
+                mobile = mobile,
+                name = name
+            )
+        }
+        if (lower.startsWith("http://") || lower.startsWith("https://") || lower.startsWith("www.")) {
+            return ParsedQrResult.WrongQrType(QrMismatchKind.WEB_URL)
+        }
+        if (cleaned.contains("://") ||
+            lower.startsWith("wifi:") ||
+            lower.startsWith("begin:vcard") ||
+            lower.startsWith("mailto:") ||
+            lower.startsWith("tel:") ||
+            lower.startsWith("geo:")
+        ) {
+            return ParsedQrResult.WrongQrType(QrMismatchKind.INVALID)
+        }
+
+        val normalizedPhone = normalizeMobile(cleaned)
+        if (normalizedPhone.isNotEmpty()) {
+            return ParsedQrResult.Plain(normalizedPhone)
+        }
+        if (cleaned.length in 4..128 && cleaned.none { it.isWhitespace() }) {
+            if (cleaned.contains("@")) {
+                if (cleaned.matches(Regex("^[A-Za-z0-9._+-]+@[A-Za-z0-9.-]+$"))) {
+                    return ParsedQrResult.Plain(cleaned)
+                }
+            } else if (cleaned.matches(Regex("^[A-Za-z0-9._-]+$"))) {
+                return ParsedQrResult.Plain(cleaned)
+            }
+        }
+        return ParsedQrResult.WrongQrType(QrMismatchKind.INVALID)
     }
 
     fun parseQrRecipient(raw: String): String {
-        val trimmed = raw.trim()
-        if (trimmed.startsWith("digicoin://", ignoreCase = true)) {
-            val queryPart = trimmed.substringAfter("?", "")
-            val params = queryPart.split("&").mapNotNull { entry ->
-                val idx = entry.indexOf('=')
-                if (idx > 0) entry.substring(0, idx).lowercase(Locale.US) to entry.substring(idx + 1) else null
-            }.toMap()
-            return params["uid"]?.takeIf { it.isNotBlank() }
-                ?: params["username"]?.takeIf { it.isNotBlank() }
-                ?: params["mobile"]?.takeIf { it.isNotBlank() }
-                ?: trimmed
+        return when (val parsed = parseQrScan(raw)) {
+            is ParsedQrResult.DigiCoin -> parsed.uid
+                .ifBlank { parsed.username }
+                .ifBlank { parsed.mobile }
+            is ParsedQrResult.Plain -> parsed.query
+            is ParsedQrResult.WrongQrType -> raw.trim()
         }
-        return trimmed
     }
+}
+
+enum class QrMismatchKind {
+    UPI_QR, WEB_URL, INVALID
+}
+
+sealed class ParsedQrResult {
+    data class DigiCoin(
+        val uid: String = "",
+        val username: String = "",
+        val mobile: String = "",
+        val name: String = ""
+    ) : ParsedQrResult()
+
+    data class Plain(val query: String) : ParsedQrResult()
+
+    data class WrongQrType(val kind: QrMismatchKind) : ParsedQrResult()
 }
